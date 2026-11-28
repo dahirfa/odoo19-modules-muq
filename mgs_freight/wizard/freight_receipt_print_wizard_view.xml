@@ -8,7 +8,8 @@
                 <group>
                     <group>
                         <field name="receipt_id" invisible="1"/>
-                        <field name="date"/>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
                     </group>
                 </group>
                 <footer>

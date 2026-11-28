@@ -63,21 +63,21 @@
                     </div>
                     <group>
                         <group>
-                            <field name="vendor_id" readonly="state == 'confirm'" />
-                            <field name="container_no" readonly="state == 'confirm'" />
-                            <field name="bl_no" readonly="state == 'confirm'" />
-                            <field name="customer_rate" readonly="state == 'confirm'" />
-                            <field name="vendor_rate" readonly="state == 'confirm'" />
+                            <field name="vendor_id" readonly="state in ['confirm','bill']" />
+                            <field name="container_no" readonly="state in ['confirm','bill']" />
+                            <field name="bl_no" readonly="state in ['confirm','bill']" />
+                            <field name="customer_rate" readonly="state in ['confirm','bill']" />
+                            <field name="vendor_rate" readonly="state in ['confirm','bill']" />
                             <field name="analytic_account_id" />
 
                         </group>
 
                         <group>
-                            <field name="shipper_id" readonly="state == 'confirm'" />
-                            <field name="order_date" readonly="state == 'confirm'" />
+                            <field name="shipper_id" readonly="state in ['confirm','bill']" />
+                            <field name="order_date" readonly="state in ['confirm','bill']" />
                             <field name="expected_date" readonly="state == 'bill'" />
-                            <field name="source_port_id" readonly="state == 'confirm'" />
-                            <field name="destination_port_id" readonly="state == 'confirm'"/>
+                            <field name="source_port_id" readonly="state in ['confirm','bill']" />
+                            <field name="destination_port_id" readonly="state in ['confirm','bill']"/>
                             <field name="company_id" invisible="1" />
                         </group>
                     </group>

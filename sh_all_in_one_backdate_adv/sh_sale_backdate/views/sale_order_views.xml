@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="sale_order_inherit_view_form" model="ir.ui.view">
+        <field name="name">sale.order.inherit.view.form</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form" />
+        <field name="arch" type="xml">
+            <field name="payment_term_id" position="after">
+                <field name="remarks" invisible="not is_remarks" required="is_remarks_mandatory and is_boolean" />
+                <field name="is_remarks" invisible="1" />
+                <field name="is_remarks_mandatory" invisible="1" />
+                <field name="is_boolean" invisible="1" />
+            </field>
+            <xpath expr="//div[hasclass('o_td_label')][1]" position="replace">
+                <div class="o_td_label" invisible="state in ['sale', 'done', 'cancel']" >
+                    <label for="date_order" string="Quotation Date"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='date_order']" position="replace">
+                <field name="date_order" nolabel="1" invisible="state in ['sale', 'done', 'cancel']" />
+            </xpath>
+        </field>
+    </record>
+</odoo>

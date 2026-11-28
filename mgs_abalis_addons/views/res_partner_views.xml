@@ -49,6 +49,18 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_customer_houses" type="object"
+                        class="oe_stat_button" icon="fa-home"
+                        invisible="user_type not in ('customer', 'customer_owner')">
+                    <field name="customer_house_count" string="Houses" widget="statinfo"/>
+                </button>
+                <button name="action_view_owned_houses" type="object"
+                        class="oe_stat_button" icon="fa-building"
+                        invisible="user_type not in ('owner', 'customer_owner')">
+                    <field name="owned_house_count" string="Owned Houses" widget="statinfo"/>
+                </button>
+            </div>
             <xpath expr="//page[@name='internal_notes']" position="before">
                 <page name="documents" string="Documents">
                     <field name="document_ids" context="{'default_name': name}"/>

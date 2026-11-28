@@ -1,6 +1,6 @@
 {
     'name': 'MGS Abalis Addons',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'summary': 'Abalis customizations: link inventory transfers to properties',
     'description': """
 MGS Abalis Addons

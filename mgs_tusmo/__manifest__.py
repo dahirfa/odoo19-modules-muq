@@ -6,7 +6,7 @@
     "author": "Meisour GS",
     "website": "https://www.meisour.com",
     "category": "Accounting",
-    "depends": ["base", "account", "account_reports", "mgs_sms_marketing", "mgs_freight"],
+    "depends": ["base", "account", "account_reports", "mgs_sms_marketing", "mgs_freight", "multi_currency_partner_ledger_app"],
     "data": [
         "views/account.xml",
         "views/invoice.xml",
@@ -15,6 +15,7 @@
         "views/aged_receivable.xml",
         "views/sms.xml",
         "views/account_payment.xml",
+        "views/partner_ledger.xml",
     ],
     "application": True,
     "installable": True,

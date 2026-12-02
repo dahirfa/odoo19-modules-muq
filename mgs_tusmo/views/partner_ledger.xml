@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="multicurrency_partnerledger_view_form_inherit" model="ir.ui.view">
+        <field name="name">multicurrency.partnerledger.form.inherit</field>
+        <field name="model">multicurrency.partnerledger</field>
+        <field name="inherit_id" ref="multi_currency_partner_ledger_app.multi_currency_partner_ledger_wizard"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='display_zero_values']" position="attributes">
+                <attribute name="invisible">summary</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Summary: hide partners whose final balance (previous + period) is zero -->
+    <template id="report_partnerledger_inherit_mgs_tusmo" inherit_id="multi_currency_partner_ledger_app.report_partnerledger">
+        <xpath expr="//tr[@t-elif='lines(data, partner, currency)']" position="attributes">
+            <attribute name="t-elif">lines(data, partner, currency) and not currency.is_zero(previous_balance(data, partner, currency).get('previous_balance') + lines(data, partner, currency)[0].get('balance_total'))</attribute>
+        </xpath>
+    </template>
+
+</odoo>

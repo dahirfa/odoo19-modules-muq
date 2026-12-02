@@ -4,3 +4,4 @@ from . import account
 from . import aged_receivable
 from . import sms
 from . import account_payment
+from . import partner_ledger

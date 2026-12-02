@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mgs_tusmo_clearance_comp_rule" model="ir.rule">
+        <field name="name">Clearance: multi-company</field>
+        <field name="model_id" ref="model_mgs_tusmo_clearance"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="mgs_tusmo_clearance_line_comp_rule" model="ir.rule">
+        <field name="name">Clearance line: multi-company</field>
+        <field name="model_id" ref="model_mgs_tusmo_clearance_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

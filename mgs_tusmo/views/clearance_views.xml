@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mgs_tusmo_clearance_form" model="ir.ui.view">
+        <field name="name">mgs.tusmo.clearance.form</field>
+        <field name="model">mgs.tusmo.clearance</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_create_bill" string="Create Bill" type="object" class="btn-primary"
+                            invisible="state == 'done' or not has_unbilled"/>
+                    <button name="action_create_invoice" string="Create Invoice" type="object" class="btn-primary"
+                            invisible="state == 'done' or invoice_id"/>
+                    <button name="action_set_draft" string="Reset to Draft" type="object"
+                            invisible="state != 'in_progress'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_bills" type="object" class="oe_stat_button" icon="fa-file-text-o"
+                                invisible="bill_count == 0">
+                            <field name="bill_count" widget="statinfo" string="Bills"/>
+                        </button>
+                        <button name="action_view_invoice" type="object" class="oe_stat_button" icon="fa-file-o"
+                                invisible="not invoice_id">
+                            <div class="o_stat_info"><span class="o_stat_text">Invoice</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="mgs_container_type" string="TYPE" readonly="state != 'draft'"/>
+                            <field name="container_referrence" string="Container No." readonly="state != 'draft'"
+                                   invisible="mgs_container_type != 'container'"/>
+                            <field name="bill_referrence" string="Bill No." readonly="state != 'draft'"
+                                   invisible="mgs_container_type != 'bill'"/>
+                        </group>
+                        <group>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   readonly="state != 'draft' or bill_count or invoice_id"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="has_unbilled" invisible="1"/>
+                            <field name="invoice_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Service Lines">
+                            <field name="line_ids" readonly="state == 'done'">
+                                <list editable="bottom">
+                                    <field name="company_id" column_invisible="1"/>
+                                    <field name="date"/>
+                                    <field name="reference"/>
+                                    <field name="vendor_id" readonly="bill_state == 'posted'"/>
+                                    <field name="product_id" readonly="bill_state == 'posted'"/>
+                                    <field name="quantity" readonly="bill_state == 'posted'"/>
+                                    <field name="price_unit" string="Price" readonly="bill_state == 'posted'"/>
+                                    <field name="amount" sum="Total"/>
+                                    <field name="bill_id" optional="show"/>
+                                    <field name="bill_state" column_invisible="1"/>
+                                    <button name="action_draft_bill" type="object" icon="fa-pencil"
+                                            string="Set bill to draft" invisible="bill_state != 'posted'"/>
+                                    <button name="action_post_bill" type="object" icon="fa-check"
+                                            string="Post bill" invisible="bill_state != 'draft'"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                            <group class="oe_subtotal_footer">
+                                <field name="total_amount"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_mgs_tusmo_clearance_list" model="ir.ui.view">
+        <field name="name">mgs.tusmo.clearance.list</field>
+        <field name="model">mgs.tusmo.clearance</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="date"/>
+                <field name="partner_id"/>
+                <field name="mgs_container_type"/>
+                <field name="container_referrence"/>
+                <field name="bill_referrence"/>
+                <field name="total_amount" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'" decoration-warning="state == 'in_progress'"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_mgs_tusmo_clearance_search" model="ir.ui.view">
+        <field name="name">mgs.tusmo.clearance.search</field>
+        <field name="model">mgs.tusmo.clearance</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="container_referrence"/>
+                <field name="bill_referrence"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="in_progress" string="In Progress" domain="[('state', '=', 'in_progress')]"/>
+                <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
+                <group>
+                    <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mgs_tusmo_clearance" model="ir.actions.act_window">
+        <field name="name">Clearances</field>
+        <field name="res_model">mgs.tusmo.clearance</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_mgs_tusmo_clearance_root" name="Clearance" sequence="50"
+              web_icon="account,static/description/icon.png"/>
+    <menuitem id="menu_mgs_tusmo_clearance" name="Clearances" parent="menu_mgs_tusmo_clearance_root"
+              action="action_mgs_tusmo_clearance" sequence="10"/>
+</odoo>

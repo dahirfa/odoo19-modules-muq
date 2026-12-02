@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="seq_mgs_tusmo_clearance" model="ir.sequence">
+        <field name="name">Clearance</field>
+        <field name="code">mgs.tusmo.clearance</field>
+        <field name="prefix">CLR/</field>
+        <field name="padding">5</field>
+        <!-- Shared by all companies: company_id would otherwise default to the installing company -->
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

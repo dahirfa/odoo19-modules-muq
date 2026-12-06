@@ -11,6 +11,14 @@
                 />
                     
             </xpath>
+            <!-- Address Details section -->
+            <xpath expr="//span[@name='address_name']/parent::group" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <!-- Area Calculations section -->
+            <xpath expr="//div[@name='total_area']/parent::group" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
         </field>
     </record>
 </odoo>

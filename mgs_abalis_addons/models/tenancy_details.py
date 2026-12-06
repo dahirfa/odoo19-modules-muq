@@ -1,10 +1,33 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class TenancyDetails(models.Model):
     _inherit = 'tenancy.details'
 
     tenancy_id = fields.Many2one(domain=[('user_type', 'in', ['customer', 'customer_owner'])])
+
+    agreement_date = fields.Date(
+        string='Agreement Date',
+        default=fields.Date.context_today,
+        copy=False,
+        help="Date the contract was signed, printed on the rent contract.",
+    )
+    tenant_id_number = fields.Char(string='Tenant ID No.', compute='_compute_tenant_id_number')
+
+    def _init_column(self, column_name):
+        # The signing date of contracts that predate the field is unknown: leave it
+        # empty instead of filling in the installation date.
+        if column_name != 'agreement_date':
+            super()._init_column(column_name)
+
+    @api.depends('tenancy_id.document_ids.id_card_number', 'tenancy_id.document_ids.valid_to')
+    def _compute_tenant_id_number(self):
+        """Number of the tenant's identity document, a still valid one if possible."""
+        today = fields.Date.context_today(self)
+        for contract in self:
+            documents = contract.tenancy_id.document_ids.filtered('id_card_number')
+            valid = documents.filtered(lambda d: not d.valid_to or d.valid_to >= today)
+            contract.tenant_id_number = (valid or documents)[:1].id_card_number
 
     def _get_rent_collection(self):
         """Return ``(invoiced, paid)`` rent amounts (tax included) of these contracts.

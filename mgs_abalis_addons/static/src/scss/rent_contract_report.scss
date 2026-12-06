@@ -1,0 +1,239 @@
+$abalis-navy: #0f2a5c;
+$abalis-gold: #f2b134;
+$abalis-label: #5b6472;
+$abalis-line: #dfe3ea;
+
+// Rent Contract report. Laid out with tables: wkhtmltopdf has no flexbox/grid support.
+.o_abalis_contract {
+    color: #1c2333;
+    font-size: 13px;
+    line-height: 1.4;
+    padding-left: 26px;
+    padding-right: 26px;
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    thead, tbody, tr, td, th {
+        border: 0 none;
+    }
+
+    td, th {
+        vertical-align: top;
+    }
+
+    .abalis_navy {
+        color: $abalis-navy;
+    }
+
+    // Header
+    .abalis_logo {
+        max-height: 85px;
+        max-width: 330px;
+    }
+
+    .abalis_company {
+        text-align: right;
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: nowrap;
+
+        // company_details is free rich text: flatten it, then emphasise its first line
+        *, a {
+            color: #333a48;
+            font-size: 12px !important;
+            font-weight: normal !important;
+            text-decoration: none;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        .abalis_company_details > :first-child, .abalis_company_details > :first-child * {
+            color: $abalis-navy;
+            font-size: 15px !important;
+            font-weight: bold !important;
+        }
+    }
+
+    .abalis_bar {
+        margin-top: 28px;
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 11px;
+        width: 100%;
+    }
+
+    // Title
+    .abalis_title {
+        color: $abalis-navy;
+        font-size: 28px;
+        font-weight: bold;
+        line-height: 1.2;
+    }
+
+    .abalis_pill {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 3px 12px;
+        border-radius: 12px;
+        background-color: #e8eefb;
+        color: $abalis-navy;
+        font-size: 11px;
+        font-weight: bold;
+    }
+
+    // Sections
+    .abalis_section {
+        margin-top: 26px;
+        padding-bottom: 5px;
+        border-bottom: 1px solid $abalis-gold;
+        color: $abalis-navy;
+        font-size: 14px;
+        font-weight: bold;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        page-break-after: avoid;
+    }
+
+    .abalis_strip {
+        margin-top: 8px;
+        border: 1px solid #cfdcf3;
+        border-radius: 6px;
+        background-color: #f5f8fe;
+
+        td {
+            padding: 7px 12px;
+            border-left: 1px solid #cfdcf3;
+
+            &:first-child {
+                border-left: 0;
+            }
+        }
+
+        .abalis_strip_label {
+            color: $abalis-label;
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .abalis_strip_value {
+            color: $abalis-navy;
+            font-size: 16px;
+            font-weight: bold;
+        }
+    }
+
+    .abalis_pairs {
+        margin-top: 4px;
+
+        > tbody > tr > td {
+            width: 47%;
+            padding: 0;
+
+            &.abalis_gap {
+                width: 6%;
+            }
+        }
+
+        table td {
+            padding: 7px 0;
+            border-bottom: 1px solid $abalis-line;
+
+            &:first-child {
+                width: 38%;
+                color: $abalis-label;
+            }
+
+            &:last-child {
+                font-weight: bold;
+            }
+        }
+    }
+
+    // Lines
+    .abalis_lines {
+        margin-top: 8px;
+
+        thead {
+            display: table-header-group;
+        }
+
+        tr {
+            page-break-inside: avoid;
+        }
+
+        th {
+            padding: 8px 10px;
+            background-color: $abalis-navy;
+            color: #fff;
+            font-size: 11px;
+            font-weight: bold;
+
+            &:not(.text-end) {
+                text-align: left;
+            }
+        }
+
+        td {
+            padding: 8px 10px;
+            border-bottom: 1px solid $abalis-line;
+        }
+    }
+
+    .abalis_totals {
+        width: 35%;
+        margin-top: 8px;
+        margin-left: 65%;
+        page-break-inside: avoid;
+
+        td {
+            padding: 4px 10px;
+        }
+
+        .abalis_total_due td {
+            padding: 7px 10px;
+            background-color: $abalis-navy;
+            color: #fff;
+            font-size: 15px;
+            font-weight: bold;
+
+            &:first-child {
+                border-radius: 4px 0 0 4px;
+            }
+
+            &:last-child {
+                border-radius: 0 4px 4px 0;
+            }
+        }
+    }
+
+    .abalis_page_break {
+        page-break-before: always;
+    }
+
+    // Footer
+    .abalis_note {
+        margin-bottom: 22px;
+        padding: 8px;
+        border-left: 5px solid $abalis-gold;
+        background-color: #fff6e0;
+        color: $abalis-navy;
+        text-align: center;
+    }
+
+    .abalis_footer_line {
+        border-top: 1px solid $abalis-line;
+
+        td {
+            padding-top: 5px;
+            color: $abalis-label;
+            font-size: 11px;
+        }
+    }
+}

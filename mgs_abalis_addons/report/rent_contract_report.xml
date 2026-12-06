@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The sample contract is A4 whatever the company's default paper format is -->
+    <record id="rental_management.tenancy_details_report_id" model="ir.actions.report">
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+    </record>
+
+    <!-- Header and footer of the rent contract -->
+    <template id="rent_contract_layout">
+        <t t-set="company" t-value="(o.company_id or res_company).sudo()"/>
+        <div t-attf-class="header o_abalis_contract o_company_#{company.id}_layout">
+            <table class="o_ignore_layout_styling">
+                <tr>
+                    <td style="width: 50%;">
+                        <img t-if="company.logo" class="abalis_logo" t-att-src="image_data_uri(company.logo)" alt="Logo"/>
+                    </td>
+                    <td class="abalis_company" style="width: 50%;">
+                        <div t-if="not company.is_company_details_empty" class="abalis_company_details"
+                             t-field="company.company_details"/>
+                        <div t-else="" class="abalis_company_details">
+                            <div t-out="company.name"/>
+                            <div t-field="company.partner_id"
+                                 t-options='{"widget": "contact", "fields": ["address", "phone", "email"], "no_marker": true}'/>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+            <!-- Image: wkhtmltopdf does not print CSS gradients -->
+            <img class="abalis_bar" src="/mgs_abalis_addons/static/src/img/rent_contract_bar.png" alt=""/>
+        </div>
+
+        <div t-attf-class="article o_abalis_contract o_company_#{company.id}_layout"
+             t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"
+             t-att-data-oe-lang="o.env.context.get('lang')">
+            <t t-out="0"/>
+        </div>
+
+        <div t-attf-class="footer o_abalis_contract o_company_#{company.id}_layout">
+            <div class="o_footer_content">
+                <div class="abalis_note">For assistance please contact: <strong>+254 793 203 033</strong></div>
+                <table class="o_ignore_layout_styling abalis_footer_line">
+                    <tr>
+                        <td><span t-out="company.name"/> · Rent Contract <span t-out="o.tenancy_seq"/></td>
+                        <td class="text-end">
+                            <t t-if="report_type == 'pdf'">Page <span class="page"/> / <span class="topage"/></t>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </template>
+
+    <template id="tenancy_details_qweb_report_template_inherit_mgs_abalis_addons"
+              inherit_id="rental_management.tenancy_details_qweb_report_template">
+        <xpath expr="//t[@t-call='web.external_layout']" position="replace">
+            <t t-call="mgs_abalis_addons.rent_contract_layout">
+                <div class="page">
+                    <table class="o_ignore_layout_styling">
+                        <tr>
+                            <td>
+                                <div class="abalis_title">Rent Contract</div>
+                                <div class="abalis_pill">
+                                    <span t-field="o.property_type"/><t t-if="o.property_subtype_id"> · <span t-field="o.property_subtype_id"/></t>
+                                </div>
+                            </td>
+                            <td class="text-end" style="vertical-align: bottom;">
+                                <div style="font-size: 15px;">Contract No. <strong class="abalis_navy" t-field="o.tenancy_seq"/></div>
+                                <div>Date: <strong class="abalis_navy" t-field="o.agreement_date" t-options='{"format": "dd MMM yyyy"}'/></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="abalis_section">Contract Information</div>
+                    <div class="abalis_strip">
+                        <table class="o_ignore_layout_styling">
+                            <tr>
+                                <td style="width: 25%;">
+                                    <div class="abalis_strip_label">
+                                        <t t-if="o.rent_unit == 'Month'">Monthly Rent</t>
+                                        <t t-elif="o.rent_unit == 'Year'">Yearly Rent</t>
+                                        <t t-elif="o.rent_unit == 'Day'">Daily Rent</t>
+                                        <t t-else="">Rent</t>
+                                    </div>
+                                    <div class="abalis_strip_value" t-field="o.total_rent"/>
+                                </td>
+                                <td t-if="o.is_any_deposit" style="width: 25%;">
+                                    <div class="abalis_strip_label">Deposit</div>
+                                    <div class="abalis_strip_value" t-field="o.deposit_amount"/>
+                                </td>
+                                <td t-if="o.duration_type == 'by_duration'" style="width: 25%;">
+                                    <div class="abalis_strip_label">Duration</div>
+                                    <div class="abalis_strip_value" t-field="o.duration_id"/>
+                                </td>
+                                <td t-if="o.duration_type == 'by_date'" style="width: 25%;">
+                                    <div class="abalis_strip_label">Total Days</div>
+                                    <div class="abalis_strip_value" t-field="o.total_days"/>
+                                </td>
+                                <td style="width: 25%;">
+                                    <div class="abalis_strip_label">Payment Term</div>
+                                    <div class="abalis_strip_value" t-field="o.payment_term"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <table class="o_ignore_layout_styling abalis_pairs">
+                        <tr>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr>
+                                        <td>Start Date</td>
+                                        <td><span t-field="o.start_date" t-options='{"format": "dd MMM yyyy"}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Invoice Start From</td>
+                                        <td><span t-field="o.invoice_start_date" t-options='{"format": "dd MMM yyyy"}'/></td>
+                                    </tr>
+                                    <tr t-if="o.new_contract_id">
+                                        <td>Extended Contract Ref</td>
+                                        <td><span t-field="o.new_contract_id"/></td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td class="abalis_gap"/>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr>
+                                        <td>End Date</td>
+                                        <td><span t-field="o.end_date" t-options='{"format": "dd MMM yyyy"}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Payment Term</td>
+                                        <td><span t-field="o.payment_term"/></td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="abalis_section">Property Details</div>
+                    <table class="o_ignore_layout_styling abalis_pairs">
+                        <tr>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr>
+                                        <td>Property</td>
+                                        <td><span t-field="o.property_id.name"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Property Type</td>
+                                        <td><span t-field="o.property_type"/><t t-if="o.property_subtype_id"> / <span t-field="o.property_subtype_id"/></t></td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td class="abalis_gap"/>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr t-if="o.property_project_id">
+                                        <td>Project</td>
+                                        <td><span t-field="o.property_project_id"/></td>
+                                    </tr>
+                                    <tr t-if="o.subproject_id">
+                                        <td>Sub Project</td>
+                                        <td><span t-field="o.subproject_id"/></td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="abalis_section">Tenant &amp; Landlord</div>
+                    <table class="o_ignore_layout_styling abalis_pairs">
+                        <tr>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr>
+                                        <td>Tenant</td>
+                                        <td><span t-field="o.tenancy_id.name"/></td>
+                                    </tr>
+                                    <tr t-if="o.customer_phone">
+                                        <td>Phone</td>
+                                        <td><span t-field="o.customer_phone"/></td>
+                                    </tr>
+                                    <tr t-if="o.customer_email">
+                                        <td>Email</td>
+                                        <td><span t-field="o.customer_email"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>ID No</td>
+                                        <td><span t-field="o.tenant_id_number"/></td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td class="abalis_gap"/>
+                            <td>
+                                <table class="o_ignore_layout_styling">
+                                    <tr>
+                                        <td>Landlord</td>
+                                        <td><span t-field="o.property_landlord_id.name"/></td>
+                                    </tr>
+                                    <tr t-if="o.landlord_phone">
+                                        <td>Phone</td>
+                                        <td><span t-field="o.landlord_phone"/></td>
+                                    </tr>
+                                    <tr t-if="o.landlord_email">
+                                        <td>Email</td>
+                                        <td><span t-field="o.landlord_email"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Managed by</td>
+                                        <td><span t-field="o.company_id.name"/></td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <t t-if="o.is_any_broker">
+                        <div class="abalis_section">Broker Details</div>
+                        <table class="o_ignore_layout_styling abalis_pairs">
+                            <tr>
+                                <td>
+                                    <table class="o_ignore_layout_styling">
+                                        <tr>
+                                            <td>Broker</td>
+                                            <td><span t-field="o.broker_id.name"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Commission From</td>
+                                            <td><span t-field="o.commission_from"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Commission Type</td>
+                                            <td><span t-field="o.commission_type"/></td>
+                                        </tr>
+                                    </table>
+                                </td>
+                                <td class="abalis_gap"/>
+                                <td>
+                                    <table class="o_ignore_layout_styling">
+                                        <tr>
+                                            <td>Commission</td>
+                                            <td>
+                                                <t t-if="o.commission_type == 'p'"><span t-field="o.broker_commission_percentage"/> % - </t>
+                                                <span t-if="o.commission_type in ('f', 'p')" t-field="o.commission"/>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>Bill Ref.</td>
+                                            <td><span t-field="o.broker_invoice_id.name"/></td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </t>
+
+                    <t t-if="o.is_maintenance_service">
+                        <div class="abalis_section">Maintenance Details</div>
+                        <table class="o_ignore_layout_styling abalis_pairs">
+                            <tr>
+                                <td>
+                                    <table class="o_ignore_layout_styling">
+                                        <tr>
+                                            <td>Maintenance Type</td>
+                                            <td><span t-field="o.maintenance_rent_type"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Charge Type</td>
+                                            <td><span t-field="o.maintenance_type"/></td>
+                                        </tr>
+                                    </table>
+                                </td>
+                                <td class="abalis_gap"/>
+                                <td>
+                                    <table class="o_ignore_layout_styling">
+                                        <tr>
+                                            <td>Total Maintenance</td>
+                                            <td><span t-field="o.total_maintenance"/></td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </t>
+
+                    <t t-if="o.is_extra_service">
+                        <div class="abalis_section">Utility Services</div>
+                        <table class="o_ignore_layout_styling abalis_lines">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50%;">Service</th>
+                                    <th>Type</th>
+                                    <th class="text-end">Cost</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o.extra_services_ids" t-as="s">
+                                    <td><span t-field="s.service_id.name"/></td>
+                                    <td><span t-field="s.service_type"/></td>
+                                    <td class="text-end">
+                                        <span t-field="s.price" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+
+                    <t t-if="o.is_added_services">
+                        <div class="abalis_section">Extra Services</div>
+                        <table class="o_ignore_layout_styling abalis_lines">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50%;">Service</th>
+                                    <th class="text-end">Price</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o.added_service_ids" t-as="es">
+                                    <td><span t-field="es.service_id.name"/></td>
+                                    <td class="text-end">
+                                        <span t-field="es.price" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+
+                    <div class="abalis_section">Rent Installments</div>
+                    <table class="o_ignore_layout_styling abalis_lines">
+                        <thead>
+                            <tr>
+                                <th>Invoice Date</th>
+                                <th>Payment For</th>
+                                <th>Description</th>
+                                <th>Invoice Ref.</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="o.rent_invoice_ids" t-as="r">
+                                <!-- The first invoice bills the rent and the deposit together: print one line for each -->
+                                <t t-set="deposit" t-value="sum(r.rent_invoice_id.invoice_line_ids.filtered(lambda l: l.product_id == o.deposit_item_id).mapped('price_total')) if o.is_any_deposit and o.deposit_item_id and o.deposit_item_id != o.installment_item_id and r.type != 'deposit' else 0.0"/>
+                                <t t-set="split_deposit" t-value="0.0 &lt; deposit &lt; r.amount"/>
+                                <tr>
+                                    <td><span t-field="r.invoice_date" t-options='{"format": "dd MMM yyyy"}'/></td>
+                                    <td><span t-field="r.type"/></td>
+                                    <td>
+                                        <span t-if="split_deposit" t-out="(r.description or '').replace(' + Deposit', '')"/>
+                                        <span t-else="" t-field="r.description"/>
+                                    </td>
+                                    <td><span t-field="r.rent_invoice_id"/></td>
+                                    <td class="text-end">
+                                        <span t-out="r.amount - deposit if split_deposit else r.amount" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                                <tr t-if="split_deposit">
+                                    <td><span t-field="r.invoice_date" t-options='{"format": "dd MMM yyyy"}'/></td>
+                                    <td>Deposit</td>
+                                    <td>Deposit</td>
+                                    <td><span t-field="r.rent_invoice_id"/></td>
+                                    <td class="text-end">
+                                        <span t-out="deposit" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                    <table class="o_ignore_layout_styling abalis_totals">
+                        <tr>
+                            <td>Untaxed Amount</td>
+                            <td class="text-end"><span t-out="o.total_tenancy" t-options='{"widget": "float", "precision": o.currency_id.decimal_places}'/></td>
+                        </tr>
+                        <tr>
+                            <td>Tax Amount</td>
+                            <td class="text-end"><span t-out="o.tax_amount" t-options='{"widget": "float", "precision": o.currency_id.decimal_places}'/></td>
+                        </tr>
+                        <tr class="abalis_total_due">
+                            <td>Total Amount</td>
+                            <td class="text-end"><span t-field="o.total_amount"/></td>
+                        </tr>
+                        <tr>
+                            <td>Paid</td>
+                            <td class="text-end"><span t-out="o.paid_tenancy" t-options='{"widget": "float", "precision": o.currency_id.decimal_places}'/></td>
+                        </tr>
+                        <tr>
+                            <td>Remaining Amount</td>
+                            <td class="text-end"><span t-out="o.remain_tenancy" t-options='{"widget": "float", "precision": o.currency_id.decimal_places}'/></td>
+                        </tr>
+                    </table>
+
+                
+                </div>
+            </t>
+        </xpath>
+    </template>
+</odoo>

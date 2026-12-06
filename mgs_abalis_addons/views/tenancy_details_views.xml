@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="tenancy_details_view_form_inherit_mgs_abalis_addons" model="ir.ui.view">
+        <field name="name">tenancy.details.form.inherit.mgs.abalis.addons</field>
+        <field name="model">tenancy.details</field>
+        <field name="inherit_id" ref="rental_management.tenancy_details_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='start_date']" position="before">
+                <field name="agreement_date"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

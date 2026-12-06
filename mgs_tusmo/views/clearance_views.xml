@@ -37,6 +37,8 @@
                         </group>
                         <group>
                             <field name="date" readonly="state != 'draft'"/>
+                            <field name="analytic_account_id" groups="analytic.group_analytic_accounting"
+                                   readonly="state == 'done'"/>
                             <field name="company_id" invisible="1"/>
                             <field name="company_id" groups="base.group_multi_company"
                                    readonly="state != 'draft' or bill_count or invoice_id"/>
@@ -88,6 +90,7 @@
                 <field name="mgs_container_type"/>
                 <field name="container_referrence"/>
                 <field name="bill_referrence"/>
+                <field name="analytic_account_id" groups="analytic.group_analytic_accounting" optional="hide"/>
                 <field name="total_amount" sum="Total"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
@@ -107,12 +110,16 @@
                 <field name="partner_id"/>
                 <field name="container_referrence"/>
                 <field name="bill_referrence"/>
+                <field name="analytic_account_id" groups="analytic.group_analytic_accounting"/>
                 <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
                 <filter name="in_progress" string="In Progress" domain="[('state', '=', 'in_progress')]"/>
                 <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
                 <group>
                     <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_analytic_account" string="Analytic Account"
+                            context="{'group_by': 'analytic_account_id'}"
+                            groups="analytic.group_analytic_accounting"/>
                     <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"
                             groups="base.group_multi_company"/>
                 </group>

@@ -23,6 +23,10 @@ class MgsTusmoClearance(models.Model):
     container_referrence = fields.Char(string='Container No.')
     bill_referrence = fields.Char(string='Bill No.')
 
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account', string='Analytic Account', tracking=True, check_company=True, index='btree_not_null',
+        help="Used on the lines of the vendor bills and the customer invoice.")
+
     line_ids = fields.One2many('mgs.tusmo.clearance.line', 'clearance_id', string='Service Lines', copy=True)
     total_amount = fields.Monetary(compute='_compute_total', currency_field='currency_id')
     has_unbilled = fields.Boolean(compute='_compute_has_unbilled')
@@ -58,22 +62,18 @@ class MgsTusmoClearance(models.Model):
         # vendors, products and bills when it changes.
         self.line_ids._check_company()
 
-    def _reference(self):
+    def _reference(self, line=None):
+        """Container or bill number, followed by the service line reference when a line is given."""
         self.ensure_one()
-        parts = [self.name]
-        if self.mgs_container_type == 'container' and self.container_referrence:
-            parts.append(self.container_referrence)
-        elif self.mgs_container_type == 'bill' and self.bill_referrence:
-            parts.append(self.bill_referrence)
-        return ' - '.join(parts)
-
-    def _number(self):
-        self.ensure_one()
+        number = False
         if self.mgs_container_type == 'container':
-            return self.container_referrence or ''
-        if self.mgs_container_type == 'bill':
-            return self.bill_referrence or ''
-        return ''
+            number = self.container_referrence
+        elif self.mgs_container_type == 'bill':
+            number = self.bill_referrence
+        if line:
+            return ' '.join(x for x in (number, line.reference) if x) or False
+        return number
+
 
     def _move_common_vals(self):
         self.ensure_one()
@@ -88,15 +88,18 @@ class MgsTusmoClearance(models.Model):
         }
 
     def _invoice_line_vals(self, line):
-        number = self._number()
-        label = ' - '.join(x for x in (number, line.reference) if x) or line.product_id.display_name
-        return (0, 0, {
+        label = line.reference or ''
+        vals = {
             'product_id': line.product_id.id,
             'name': label,
             'clearance_line_id': line.id,
             'quantity': line.quantity,
             'price_unit': line.price_unit,
-        })
+        }
+        # Left out when empty so Odoo's analytic distribution models still apply
+        if self.analytic_account_id:
+            vals['analytic_distribution'] = {str(self.analytic_account_id.id): 100}
+        return (0, 0, vals)
 
     def action_create_bill(self):
         """Create and post one vendor bill per unbilled service line."""
@@ -111,6 +114,7 @@ class MgsTusmoClearance(models.Model):
                 bill = Move.create(dict(
                     rec._move_common_vals(),
                     move_type='in_invoice',
+                    ref=rec._reference(line),
                     partner_id=line.vendor_id.id,
                     invoice_date=line.date,
                     date=line.date,
@@ -208,7 +212,7 @@ class MgsTusmoClearanceLine(models.Model):
 
     def _label(self):
         self.ensure_one()
-        number = self.clearance_id._number()
+        number = self.clearance_id._reference()
         return ' - '.join(x for x in (number, self.reference) if x) or self.product_id.display_name
 
     def write(self, vals):
@@ -246,12 +250,21 @@ class AccountMoveLine(models.Model):
         'mgs.tusmo.clearance.line', copy=False, index='btree_not_null', ondelete='set null',
         check_company=True)
 
+    def _related_analytic_distribution(self):
+        # Keep the distribution of a clearance's bill/invoice line when Odoo
+        # recomputes it (vendor, product or account change)
+        res = super()._related_analytic_distribution()
+        account = self.clearance_line_id.clearance_id.analytic_account_id
+        if account:
+            res = res | (self.analytic_distribution or {str(account.id): 100})
+        return res
+
     def write(self, vals):
         res = super().write(vals)
         if not self.env.context.get('clr_sync') and {'product_id', 'quantity', 'price_unit', 'name'} & set(vals):
             for bline in self.filtered('clearance_line_id'):
                 cline = bline.clearance_line_id
-                number = cline.clearance_id._number()
+                number = cline.clearance_id._reference()
                 name = bline.name or ''
                 if number and name.startswith(number + ' - '):
                     name = name[len(number) + 3:]

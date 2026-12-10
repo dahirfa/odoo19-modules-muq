@@ -251,3 +251,51 @@ class TestCustomerAppApi(HttpCase):
         self.assertEqual(res.status_code, 200)  # still signed in after the change
         res, _body = self._login('a@example.com', 'New-pass-2027')
         self.assertEqual(res.status_code, 200)
+
+    def test_16_access_groups(self):
+        """No group: module hidden. User: drafts only. Administrator: send."""
+        from odoo.exceptions import AccessError
+        Users = self.env['res.users'].with_context(no_reset_password=True)
+        base_user = self.env.ref('base.group_user')
+        nobody = Users.create({'name': 'Cashier', 'login': 'cashier@example.com',
+                               'group_ids': [(6, 0, [base_user.id])]})
+        app_user = Users.create({'name': 'App user', 'login': 'appuser@example.com',
+                                 'group_ids': [(6, 0, [self.env.ref('mgs_freight_app_api.group_app_user').id])]})
+        manager = Users.create({'name': 'App admin', 'login': 'appadmin@example.com',
+                                'group_ids': [(6, 0, [self.env.ref('mgs_freight_app_api.group_app_manager').id])]})
+        Ann = self.env['mgs.app.announcement']
+        menu = self.env.ref('mgs_freight_app_api.menu_mgs_app_root')
+
+        # no group: no menu, no access
+        self.assertNotIn(menu.id, self.env['ir.ui.menu'].with_user(nobody)._visible_menu_ids())
+        with self.assertRaises(AccessError):
+            Ann.with_user(nobody).search([])
+
+        # user: sees the menu, prepares drafts, cannot send or schedule
+        self.assertIn(menu.id, self.env['ir.ui.menu'].with_user(app_user)._visible_menu_ids())
+        draft = Ann.with_user(app_user).create({'name': 'Holiday hours', 'body': 'Closed on Friday.'})
+        draft.write({'body': 'Closed on Friday and Saturday.'})
+        with self.assertRaises(AccessError):
+            draft.action_send_now()
+        with self.assertRaises(AccessError):
+            draft.write({'state': 'sent'})
+        with self.assertRaises(AccessError):
+            Ann.with_user(app_user).create({'name': 'x', 'body': 'y', 'state': 'scheduled'})
+        with self.assertRaises(AccessError):
+            self.env['mgs.app.branch'].with_user(app_user).create({'name': 'New branch'})
+
+        # administrator: sends; afterwards the user can no longer edit it
+        draft.with_user(manager).action_send_now()
+        self.assertEqual(draft.state, 'sent')
+        self.assertTrue(self.env['mgs.app.notification'].search_count([('announcement_id', '=', draft.id)]))
+        with self.assertRaises(AccessError):
+            draft.with_user(app_user).write({'body': 'changed after sending'})
+
+    def test_17_notifications_work_for_staff_without_group(self):
+        """Staff without Customer App access still trigger customer notifications."""
+        nobody = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Warehouse', 'login': 'warehouse@example.com',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+        notes = self.env['mgs.app.notification'].with_user(nobody)._notify_customers(
+            self.cust_a, 'receipt', 'New receipt', 'test', 'freight.receipts', self.rec_a.id)
+        self.assertEqual(notes.sudo().user_id, self.user_a)

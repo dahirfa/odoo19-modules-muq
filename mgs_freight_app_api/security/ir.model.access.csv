@@ -1,9 +1,8 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_mgs_app_announcement_user,mgs.app.announcement user,model_mgs_app_announcement,base.group_user,1,1,1,0
-access_mgs_app_announcement_admin,mgs.app.announcement admin,model_mgs_app_announcement,base.group_system,1,1,1,1
-access_mgs_app_branch_user,mgs.app.branch user,model_mgs_app_branch,base.group_user,1,1,1,0
-access_mgs_app_branch_admin,mgs.app.branch admin,model_mgs_app_branch,base.group_system,1,1,1,1
-access_mgs_app_notification_user,mgs.app.notification user,model_mgs_app_notification,base.group_user,1,0,0,0
-access_mgs_app_notification_admin,mgs.app.notification admin,model_mgs_app_notification,base.group_system,1,1,1,1
-access_mgs_app_device_user,mgs.app.device user,model_mgs_app_device,base.group_user,1,0,0,0
-access_mgs_app_device_admin,mgs.app.device admin,model_mgs_app_device,base.group_system,1,1,1,1
+access_mgs_app_announcement_user,mgs.app.announcement user,model_mgs_app_announcement,group_app_user,1,1,1,0
+access_mgs_app_announcement_manager,mgs.app.announcement manager,model_mgs_app_announcement,group_app_manager,1,1,1,1
+access_mgs_app_branch_user,mgs.app.branch user,model_mgs_app_branch,group_app_user,1,0,0,0
+access_mgs_app_branch_manager,mgs.app.branch manager,model_mgs_app_branch,group_app_manager,1,1,1,1
+access_mgs_app_notification_user,mgs.app.notification user,model_mgs_app_notification,group_app_user,1,0,0,0
+access_mgs_app_notification_manager,mgs.app.notification manager,model_mgs_app_notification,group_app_manager,1,1,1,1
+access_mgs_app_device_manager,mgs.app.device manager,model_mgs_app_device,group_app_manager,1,1,0,0

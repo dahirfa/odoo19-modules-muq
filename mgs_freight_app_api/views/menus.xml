@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_mgs_app_root" name="Customer App" sequence="60" web_icon="mgs_freight_app_api,static/description/icon.png"/>
+    <menuitem id="menu_mgs_app_root" name="Customer App" sequence="60" web_icon="mgs_freight_app_api,static/description/icon.png" groups="group_app_user"/>
     <menuitem id="menu_mgs_app_announcement" name="Announcements" parent="menu_mgs_app_root" action="action_mgs_app_announcement" sequence="10"/>
     <menuitem id="menu_mgs_app_notification" name="Sent Notifications" parent="menu_mgs_app_root" action="action_mgs_app_notification" sequence="20"/>
-    <menuitem id="menu_mgs_app_config" name="Configuration" parent="menu_mgs_app_root" sequence="90" groups="base.group_system"/>
+    <menuitem id="menu_mgs_app_config" name="Configuration" parent="menu_mgs_app_root" sequence="90" groups="group_app_manager"/>
     <menuitem id="menu_mgs_app_branch" name="Branch Contacts" parent="menu_mgs_app_config" action="action_mgs_app_branch" sequence="10"/>
     <menuitem id="menu_mgs_app_device" name="App Devices" parent="menu_mgs_app_config" action="action_mgs_app_device" sequence="20"/>
 </odoo>

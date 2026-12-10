@@ -1,5 +1,7 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+
+MANAGER_GROUP = 'mgs_freight_app_api.group_app_manager'
 
 
 class MgsAppAnnouncement(models.Model):
@@ -41,13 +43,30 @@ class MgsAppAnnouncement(models.Model):
         for rec in self:
             rec.sent_count = data.get(rec, 0)
 
+    def _check_manager(self):
+        if not self.env.su and not self.env.user.has_group(MANAGER_GROUP):
+            raise AccessError(_('Only Customer App administrators can send, schedule or cancel announcements.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(vals.get('state', 'draft') != 'draft' or vals.get('sent_at') for vals in vals_list):
+            self._check_manager()
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'state' in vals or 'sent_at' in vals:
+            self._check_manager()
+        return super().write(vals)
+
     def action_send_now(self):
+        self._check_manager()
         for rec in self:
             if rec.state not in ('draft', 'scheduled'):
                 raise UserError(_('Only draft or scheduled announcements can be sent.'))
             rec._send()
 
     def action_schedule(self):
+        self._check_manager()
         for rec in self:
             if not rec.scheduled_at:
                 raise UserError(_('Set the date and time to send first.'))
@@ -56,9 +75,11 @@ class MgsAppAnnouncement(models.Model):
             rec.state = 'scheduled'
 
     def action_cancel(self):
+        self._check_manager()
         self.filtered(lambda r: r.state in ('draft', 'scheduled')).write({'state': 'cancel'})
 
     def action_reset_draft(self):
+        self._check_manager()
         self.filtered(lambda r: r.state == 'cancel').write({'state': 'draft'})
 
     def _send(self):

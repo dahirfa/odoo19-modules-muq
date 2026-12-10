@@ -21,14 +21,14 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_send_now" type="object" string="Send now" class="btn-primary"
+                    <button name="action_send_now" type="object" groups="mgs_freight_app_api.group_app_manager" string="Send now" class="btn-primary"
                             invisible="state not in ('draft', 'scheduled')"
                             confirm="This sends the announcement to every recipient counted below. Continue?"/>
-                    <button name="action_schedule" type="object" string="Schedule"
+                    <button name="action_schedule" type="object" groups="mgs_freight_app_api.group_app_manager" string="Schedule"
                             invisible="state != 'draft'"/>
-                    <button name="action_cancel" type="object" string="Cancel"
+                    <button name="action_cancel" type="object" groups="mgs_freight_app_api.group_app_manager" string="Cancel"
                             invisible="state not in ('draft', 'scheduled')"/>
-                    <button name="action_reset_draft" type="object" string="Back to draft"
+                    <button name="action_reset_draft" type="object" groups="mgs_freight_app_api.group_app_manager" string="Back to draft"
                             invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,scheduled,sent"/>
                 </header>

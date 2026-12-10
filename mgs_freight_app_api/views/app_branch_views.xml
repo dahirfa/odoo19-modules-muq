@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mgs_app_branch_list" model="ir.ui.view">
+        <field name="name">mgs.app.branch.list</field>
+        <field name="model">mgs.app.branch</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="whatsapp"/>
+                <field name="address"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_mgs_app_branch" model="ir.actions.act_window">
+        <field name="name">Branch Contacts</field>
+        <field name="res_model">mgs.app.branch</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

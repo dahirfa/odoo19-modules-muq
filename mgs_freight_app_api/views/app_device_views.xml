@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mgs_app_device_list" model="ir.ui.view">
+        <field name="name">mgs.app.device.list</field>
+        <field name="model">mgs.app.device</field>
+        <field name="arch" type="xml">
+            <list create="False">
+                <field name="user_id" string="Customer user"/>
+                <field name="platform"/>
+                <field name="device_name"/>
+                <field name="app_version"/>
+                <field name="last_seen"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_mgs_app_device" model="ir.actions.act_window">
+        <field name="name">App Devices</field>
+        <field name="res_model">mgs.app.device</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+</odoo>

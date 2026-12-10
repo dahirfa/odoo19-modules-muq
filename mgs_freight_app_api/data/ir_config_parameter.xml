@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="param_min_version" model="ir.config_parameter">
+        <field name="key">mgs_app.min_version</field>
+        <field name="value">1.0.0</field>
+    </record>
+    <record id="param_latest_version" model="ir.config_parameter">
+        <field name="key">mgs_app.latest_version</field>
+        <field name="value">1.0.0</field>
+    </record>
+</odoo>

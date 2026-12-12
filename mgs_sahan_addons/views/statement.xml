@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <template id="report_partnerledger_custom_inherit_mgs_tusmo" inherit_id="account_customer_statement.report_partnerledger_custom">
+        <xpath expr="//t[contains(@t-if, 'invoice_line.journal_id.type')]" position="attributes">
+            <attribute name="t-if">invoice_line.journal_id.type in ('sale', 'purchase')</attribute>
+        </xpath>
+    </template>
+
+</odoo>

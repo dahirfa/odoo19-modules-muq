@@ -7,10 +7,11 @@
     'website': 'https://meisour.com',
     'category': 'Sales/Point of Sale',
     'license': 'LGPL-3',
-    'depends': ['point_of_sale'],
+    'depends': ['point_of_sale', 'account_customer_statement'],
     'data': [
         'views/res_company_views.xml',
         'views/account_move_views.xml',
+        'views/statement.xml',
         'report/report_invoice.xml',
     ],
     'installable': True,

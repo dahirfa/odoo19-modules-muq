@@ -299,3 +299,128 @@ class TestCustomerAppApi(HttpCase):
         notes = self.env['mgs.app.notification'].with_user(nobody)._notify_customers(
             self.cust_a, 'receipt', 'New receipt', 'test', 'freight.receipts', self.rec_a.id)
         self.assertEqual(notes.sudo().user_id, self.user_a)
+
+    # 19.0.1.2.0 -------------------------------------------------------
+    def test_18_delivery_status_filters(self):
+        """All / Confirmed / Billed by status, and the Home 'arriving this month' list."""
+        self.shared.write({'expected_date': fields.Date.today()})
+        self._login('a@example.com', 'Customer-A-pass1')
+        ids = lambda scope: [d['id'] for d in self._get('/deliveries', scope=scope)[1]['data']['items']]
+        self.assertEqual(ids('confirmed'), [self.shared.id])
+        self.assertEqual(ids('billed'), [])
+        self.assertEqual(ids('arriving'), [self.shared.id])
+        self.assertEqual(ids('on_the_way'), [self.shared.id])
+        self.shared.write({'state': 'bill'})
+        self.assertEqual(ids('confirmed'), [])
+        self.assertEqual(ids('billed'), [self.shared.id])
+        self.assertNotIn(self.draft.id, ids('all'))
+        _res, body = self._get('/dashboard')
+        self.assertEqual(body['data']['arriving_this_month'], 1)
+        self.assertEqual(body['data']['on_the_way'], 1)
+
+    def test_19_receipt_items_by_date(self):
+        """Large receipts: summary by date first, items 50 at a time, date filter and search."""
+        today = fields.Date.today()
+        days = [fields.Date.subtract(today, days=d) for d in (0, 10, 20)]
+        big = self.env['freight.receipts'].create({
+            'name': 'REC/A/BIG', 'customer_id': self.cust_a.id,
+            'freight_receipt_ids': [(0, 0, {
+                'product_id': self.product.id, 'ctn': 1, 'pcs': 2, 'model': 'MODEL-%s' % i,
+                'receiver_date': days[i % 3], 'length': 10, 'width': 10, 'height': 10, 'weight_kg': 1,
+            }) for i in range(120)],
+        })
+        self._login('a@example.com', 'Customer-A-pass1')
+        res, body = self._get(f'/receipts/{big.id}', items='0')
+        self.assertEqual(res.status_code, 200, body)
+        data = body['data']
+        self.assertNotIn('items', data)
+        self.assertEqual(data['item_count'], 120)
+        self.assertEqual([r['date'] for r in data['received_dates']], [fields.Date.to_string(d) for d in days])
+        self.assertEqual([r['items'] for r in data['received_dates']], [40, 40, 40])
+
+        _res, body = self._get(f'/receipts/{big.id}/items')
+        self.assertEqual((body['data']['total'], len(body['data']['items'])), (120, 50))
+        self.assertEqual(body['data']['items'][0]['date'], fields.Date.to_string(days[0]))
+        _res, body = self._get(f'/receipts/{big.id}/items', offset=100)
+        self.assertEqual(len(body['data']['items']), 20)
+        day = fields.Date.to_string(days[1])
+        _res, body = self._get(f'/receipts/{big.id}/items', date_from=day, date_to=day)
+        self.assertEqual(body['data']['total'], 40)
+        self.assertEqual(body['data']['totals']['ctn'], 40)
+        _res, body = self._get(f'/receipts/{big.id}/items', search='MODEL-119')
+        self.assertEqual([i['model'] for i in body['data']['items']], ['MODEL-119'])
+        # older app builds still get every item in the detail
+        _res, body = self._get(f'/receipts/{big.id}')
+        self.assertEqual(len(body['data']['items']), 120)
+
+        # customer B never sees A's receipt items
+        self._login('b@example.com', 'Customer-B-pass1')
+        res, body = self._get(f'/receipts/{big.id}/items')
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(body['error']['message'], 'This receipt is no longer available.')
+
+    def _invoice(self, partner, delivery, move_type='out_invoice', post=True, amount=100.0):
+        account = self.env['account.account'].search(
+            [('account_type', '=', 'income' if move_type.startswith('out') else 'expense')], limit=1)
+        journal = self.env['account.journal'].search(
+            [('type', '=', 'sale' if move_type.startswith('out') else 'purchase')], limit=1)
+        if not (account and journal):
+            self.skipTest('No chart of accounts installed')
+        move = self.env['account.move'].create({
+            'move_type': move_type, 'partner_id': partner.id, 'journal_id': journal.id,
+            'invoice_date': fields.Date.today(), 'delivery_id': delivery.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Freight', 'quantity': 1, 'price_unit': amount,
+                                         'account_id': account.id, 'tax_ids': [(6, 0, [])]})],
+        })
+        if post:
+            move.action_post()
+        return move
+
+    def test_20_delivery_invoices_own_only(self):
+        """A shared container's invoices: each customer sees only their own posted invoices."""
+        inv_a = self._invoice(self.cust_a, self.shared, amount=250.0)
+        inv_b = self._invoice(self.cust_b, self.shared, amount=999.0)
+        draft_a = self._invoice(self.cust_a, self.shared, post=False)
+        bill = self._invoice(self.vendor, self.shared, move_type='in_invoice', amount=77.0)
+
+        self._login('a@example.com', 'Customer-A-pass1')
+        _res, body = self._get(f'/deliveries/{self.shared.id}')
+        invoices = body['data']['invoices']
+        self.assertEqual([i['id'] for i in invoices], [inv_a.id])
+        self.assertEqual(invoices[0]['amount_total'], 250.0)
+        self.assertEqual(invoices[0]['payment_status']['label'], 'Not paid')
+        raw = json.dumps(body['data'])
+        self.assertNotIn('999', raw)
+        self.assertNotIn(bill.name or 'no-bill-name', raw)
+
+        res = self.url_open(f'{PREFIX}/invoices/{inv_a.id}/pdf')
+        self.assertEqual(res.status_code, 200, res.text[:300])
+        self.assertEqual(res.headers['Content-Type'], 'application/pdf')
+        for other in (inv_b, draft_a, bill):
+            res = self.url_open(f'{PREFIX}/invoices/{other.id}/pdf')
+            self.assertEqual(res.status_code, 404, other.move_type)
+
+        # the statement links the invoice line to the same PDF
+        _res, body = self._get('/statement', currency=inv_a.currency_id.name)
+        self.assertIn(inv_a.id, [line['invoice_id'] for line in body['data']['lines']])
+
+        self._login('b@example.com', 'Customer-B-pass1')
+        _res, body = self._get(f'/deliveries/{self.shared.id}')
+        self.assertEqual([i['id'] for i in body['data']['invoices']], [inv_b.id])
+        res = self.url_open(f'{PREFIX}/invoices/{inv_a.id}/pdf')
+        self.assertEqual(res.status_code, 404)
+
+    def test_21_plain_messages(self):
+        """Errors are written for customers, never Python or Odoo internals."""
+        self._login('a@example.com', 'Customer-A-pass1')
+        res, body = self._get('/statement', date_from='31-12-2026')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(body['error']['message'], 'The start date is not a valid date.')
+        res, body = self._get('/receipts', date_from='2026-12-31', date_to='2026-01-01')
+        self.assertEqual(body['error']['message'], 'The start date must be on or before the end date.')
+        res = self.url_open(f'{PREFIX}/me', json={'phone': '1' * 40}, method='PUT')
+        self.assertEqual(res.json()['error']['message'], 'Phone number is too long. Use at most 32 characters.')
+        res = self.url_open(f'{PREFIX}/me', json={}, method='PUT')
+        self.assertEqual(res.json()['error']['message'], 'There are no changes to save.')
+        res, body = self._get('/receipts', offset='abc')
+        self.assertEqual(res.status_code, 200)  # bad paging falls back to the first page

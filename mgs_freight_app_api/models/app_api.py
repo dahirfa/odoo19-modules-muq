@@ -15,9 +15,22 @@ from odoo.tools import float_round
 from .freight import VISIBLE_DELIVERY_STATES
 
 MAX_LIMIT = 50
+ITEMS_MAX_LIMIT = 100
 STATEMENT_MAX_LINES = 2000
 DELIVERY_STATE_LABELS = {'confirm': 'Confirmed', 'bill': 'Billed'}
+# all/active/past are kept for app builds made before 19.0.1.2.0
+DELIVERY_SCOPES = ('all', 'confirmed', 'billed', 'on_the_way', 'arriving', 'active', 'past')
 PROFILE_FIELDS = {'phone': 32, 'street': 128, 'street2': 128, 'city': 64}
+PROFILE_LABELS = {'phone': 'Phone number', 'street': 'Address line 1', 'street2': 'Address line 2', 'city': 'City'}
+INVOICE_TYPES = {'out_invoice': 'invoice', 'out_refund': 'credit_note'}
+PAYMENT_LABELS = {
+    'not_paid': 'Not paid', 'partial': 'Partly paid', 'in_payment': 'Paid', 'paid': 'Paid',
+    'reversed': 'Cancelled by credit note', 'blocked': 'On hold', 'invoicing_legacy': 'Paid',
+}
+
+
+class AppInputError(ValueError):
+    """A problem with what the customer sent. The message is shown in the app as is."""
 
 
 def _page(offset, limit):
@@ -35,6 +48,24 @@ def _date(value):
 
 def _qty(value):
     return float_round(value or 0.0, precision_digits=3)
+
+
+def _parse_date(value, label):
+    """Read a YYYY-MM-DD date sent by the app, with a message a customer understands."""
+    if not value:
+        return None
+    try:
+        return fields.Date.to_date(str(value).strip())
+    except (TypeError, ValueError):
+        raise AppInputError(_('The %s is not a valid date.', label))
+
+
+def _date_range(date_from, date_to):
+    start = _parse_date(date_from, _('start date'))
+    end = _parse_date(date_to, _('end date'))
+    if start and end and start > end:
+        raise AppInputError(_('The start date must be on or before the end date.'))
+    return start, end
 
 
 class MgsAppApi(models.AbstractModel):
@@ -100,10 +131,11 @@ class MgsAppApi(models.AbstractModel):
             if key in values:
                 value = (values.get(key) or '').strip()
                 if len(value) > max_len:
-                    raise ValueError(_('%(field)s is too long (max %(max)s characters).', field=key, max=max_len))
+                    raise AppInputError(_('%(field)s is too long. Use at most %(max)s characters.',
+                                          field=_(PROFILE_LABELS[key]), max=max_len))
                 vals[key] = value or False
         if not vals:
-            raise ValueError(_('Nothing to update. Allowed fields: %s', ', '.join(PROFILE_FIELDS)))
+            raise AppInputError(_('There are no changes to save.'))
         user.partner_id.sudo().write(vals)
         return self.profile(user)
 
@@ -159,22 +191,23 @@ class MgsAppApi(models.AbstractModel):
         currencies = [g[0] for g in AML._read_group(base, ['currency_id']) if g[0]]
         if currency_code:
             currency = self.env['res.currency'].sudo().search([('name', '=', currency_code.upper())], limit=1)
-            if not currency:
-                raise ValueError(_('Unknown currency %s', currency_code))
+            if not currency or (currencies and currency not in currencies):
+                raise AppInputError(_('There is no statement in %s for your account.', currency_code.upper()))
         else:
             company_currency = self._app_company().currency_id
             currency = company_currency if (company_currency in currencies or not currencies) else currencies[0]
 
-        date_to = fields.Date.to_date(date_to) if date_to else fields.Date.context_today(self)
-        date_from = fields.Date.to_date(date_from) if date_from else date_to - timedelta(days=90)
+        date_from, date_to = _date_range(date_from, date_to)
+        date_to = date_to or fields.Date.context_today(self)
+        date_from = date_from or date_to - timedelta(days=90)
         if date_from > date_to:
-            raise ValueError(_('date_from must be on or before date_to.'))
+            raise AppInputError(_('The start date must be on or before the end date.'))
 
         domain = base + [('currency_id', '=', currency.id)]
         opening = AML._read_group(domain + [('date', '<', date_from)], [], ['amount_currency:sum'])[0][0] or 0.0
         rows = AML.search_read(
             domain + [('date', '>=', date_from), ('date', '<=', date_to)],
-            ['date', 'move_name', 'name', 'ref', 'move_type', 'amount_currency'],
+            ['date', 'move_id', 'move_name', 'name', 'ref', 'move_type', 'amount_currency'],
             order='date asc, move_name asc, id asc', limit=STATEMENT_MAX_LINES + 1)
         truncated = len(rows) > STATEMENT_MAX_LINES
         rows = rows[:STATEMENT_MAX_LINES]
@@ -192,6 +225,8 @@ class MgsAppApi(models.AbstractModel):
             lines.append({
                 'date': _date(row['date']),
                 'reference': row['move_name'],
+                # set for invoices and credit notes: GET /invoices/<id>/pdf
+                'invoice_id': row['move_id'][0] if row['move_type'] in INVOICE_TYPES else None,
                 'type': {'out_invoice': 'invoice', 'out_refund': 'credit_note', 'entry': 'payment'}.get(
                     row['move_type'], row['move_type']),
                 'description': row['ref'] or row['name'] or row['move_name'],
@@ -263,12 +298,13 @@ class MgsAppApi(models.AbstractModel):
         offset, limit = _page(offset, limit)
         domain = [('company_id', '=', self._app_company().id),
                   ('customer_id', 'in', self._customer_partner_ids(user))]
+        date_from, date_to = _date_range(date_from, date_to)
         if search:
             domain.append(('name', 'ilike', search.strip()))
         if date_from:
-            domain.append(('freight_receipt_ids.receiver_date', '>=', fields.Date.to_date(date_from)))
+            domain.append(('freight_receipt_ids.receiver_date', '>=', date_from))
         if date_to:
-            domain.append(('freight_receipt_ids.receiver_date', '<=', fields.Date.to_date(date_to)))
+            domain.append(('freight_receipt_ids.receiver_date', '<=', date_to))
         Receipt = self.env['freight.receipts'].sudo()
         total = Receipt.search_count(domain)
         records = Receipt.search(domain, offset=offset, limit=limit, order='id desc')
@@ -280,16 +316,17 @@ class MgsAppApi(models.AbstractModel):
         }
 
     @api.model
-    def receipt_detail(self, user, receipt_id):
-        receipt = self.env['freight.receipts'].sudo().search([
+    def _own_receipt(self, user, receipt_id):
+        return self.env['freight.receipts'].sudo().search([
             ('id', '=', receipt_id),
             ('company_id', '=', self._app_company().id),
             ('customer_id', 'in', self._customer_partner_ids(user)),
         ], limit=1)
-        if not receipt:
-            return None
-        data = self._receipt_summaries(receipt)[0]
-        data['items'] = [{
+
+    @api.model
+    def _receipt_item(self, line):
+        return {
+            'id': line.id,
             'product': line.product_id.display_name or '',
             'model': line.model or '',
             'reference': line.reference or '',
@@ -304,7 +341,36 @@ class MgsAppApi(models.AbstractModel):
             'total_weight_kg': _qty(line.t_weight),
             'ctn_delivered': _qty(line.ctn_delivered),
             'ctn_remaining': _qty(line.remaining),
-        } for line in receipt.freight_receipt_ids]
+        }
+
+    @api.model
+    def _received_dates(self, receipt):
+        """One row per receiving date, newest first, with that day's totals."""
+        groups = self.env['freight.receipt.line'].sudo()._read_group(
+            [('receipt_id', '=', receipt.id)], ['receiver_date:day'],
+            ['__count', 'ctn:sum', 't_qty:sum', 't_cmb:sum', 't_weight:sum'])
+        rows = [{
+            'date': _date(day),
+            'items': count,
+            'ctn': _qty(ctn),
+            'total_pcs': _qty(pcs),
+            'total_cbm': _qty(cbm),
+            'total_weight_kg': _qty(weight),
+        } for day, count, ctn, pcs, cbm, weight in groups]
+        return sorted(rows, key=lambda r: r['date'] or '', reverse=True)
+
+    @api.model
+    def receipt_detail(self, user, receipt_id, include_items=True):
+        receipt = self._own_receipt(user, receipt_id)
+        if not receipt:
+            return None
+        data = self._receipt_summaries(receipt)[0]
+        data['item_count'] = len(receipt.freight_receipt_ids)
+        data['received_dates'] = self._received_dates(receipt)
+        if include_items:
+            # Older app builds read every item here. New builds pass items=0 and
+            # page through /receipts/<id>/items instead (receipts can hold 1,000+ items).
+            data['items'] = [self._receipt_item(line) for line in receipt.freight_receipt_ids]
         deliveries = self.env['freight.delivery'].sudo().browse(data['delivery_ids'])
         data['deliveries'] = [{
             'id': d.id,
@@ -313,6 +379,44 @@ class MgsAppApi(models.AbstractModel):
             'expected_date': _date(d.expected_date),
         } for d in deliveries]
         return data
+
+    @api.model
+    def receipt_items(self, user, receipt_id, date_from=None, date_to=None, search=None, offset=0, limit=50):
+        receipt = self._own_receipt(user, receipt_id)
+        if not receipt:
+            return None
+        try:
+            offset = max(int(offset or 0), 0)
+            limit = min(max(int(limit or 50), 1), ITEMS_MAX_LIMIT)
+        except (TypeError, ValueError):
+            offset, limit = 0, 50
+        date_from, date_to = _date_range(date_from, date_to)
+        domain = [('receipt_id', '=', receipt.id)]
+        if date_from:
+            domain.append(('receiver_date', '>=', date_from))
+        if date_to:
+            domain.append(('receiver_date', '<=', date_to))
+        if search and search.strip():
+            term = search.strip()
+            domain += ['|', '|', ('product_id.name', 'ilike', term), ('model', 'ilike', term), ('reference', 'ilike', term)]
+        Line = self.env['freight.receipt.line'].sudo()
+        totals = Line._read_group(domain, [], ['__count', 'ctn:sum', 't_qty:sum', 't_cmb:sum', 't_weight:sum'])[0]
+        lines = Line.search(domain, offset=offset, limit=limit, order='receiver_date desc, id asc')
+        return {
+            'receipt': {'id': receipt.id, 'reference': receipt.name or str(receipt.id)},
+            'items': [self._receipt_item(line) for line in lines],
+            'total': totals[0],
+            'totals': {
+                'ctn': _qty(totals[1]),
+                'total_pcs': _qty(totals[2]),
+                'total_cbm': _qty(totals[3]),
+                'total_weight_kg': _qty(totals[4]),
+            },
+            'date_from': _date(date_from),
+            'date_to': _date(date_to),
+            'offset': offset,
+            'limit': limit,
+        }
 
     # ------------------------------------------------------------------
     # Deliveries
@@ -329,8 +433,15 @@ class MgsAppApi(models.AbstractModel):
             ('delivery_ids.receipt_id.customer_id', 'in', partner_ids),
         ]
         today = fields.Date.context_today(self)
-        if scope == 'active':
+        if scope == 'confirmed':
+            domain += [('state', '=', 'confirm')]
+        elif scope == 'billed':
+            domain += [('state', '=', 'bill')]
+        elif scope in ('on_the_way', 'active'):
             domain += ['|', ('expected_date', '=', False), ('expected_date', '>=', today)]
+        elif scope == 'arriving':
+            month_end = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
+            domain += [('expected_date', '>=', today), ('expected_date', '<=', month_end)]
         elif scope == 'past':
             domain += [('expected_date', '<', today)]
         return domain
@@ -357,7 +468,7 @@ class MgsAppApi(models.AbstractModel):
     @api.model
     def deliveries(self, user, scope='all', offset=0, limit=20):
         offset, limit = _page(offset, limit)
-        if scope not in ('all', 'active', 'past'):
+        if scope not in DELIVERY_SCOPES:
             scope = 'all'
         partner_ids = self._customer_partner_ids(user)
         Delivery = self.env['freight.delivery'].sudo()
@@ -396,8 +507,58 @@ class MgsAppApi(models.AbstractModel):
                 } for p in line.product_ids],
             })
         data['goods'] = goods
+        data['invoices'] = self._invoice_summaries(self._own_invoices(partner_ids, [('delivery_id', '=', delivery.id)]))
         data['tracking'] = None  # Phase 2 (ShipsGo)
         return data
+
+    # ------------------------------------------------------------------
+    # Invoices (the customer's own posted invoices and credit notes)
+    # ------------------------------------------------------------------
+    @api.model
+    def _own_invoices(self, partner_ids, extra_domain=()):
+        """Never vendor bills, drafts, other companies or other customers."""
+        return self.env['account.move'].sudo().search([
+            ('company_id', '=', self._app_company().id),
+            ('partner_id', 'in', partner_ids),
+            ('move_type', 'in', list(INVOICE_TYPES)),
+            ('state', '=', 'posted'),
+            *extra_domain,
+        ], order='invoice_date desc, id desc')
+
+    @api.model
+    def _invoice_summaries(self, moves):
+        return [{
+            'id': move.id,
+            'number': move.name,
+            'type': INVOICE_TYPES[move.move_type],
+            'date': _date(move.invoice_date),
+            'due_date': _date(move.invoice_date_due),
+            'currency': self._currency_dict(move.currency_id),
+            'amount_total': self._money(move.currency_id, move.amount_total),
+            'amount_due': self._money(move.currency_id, move.amount_residual),
+            'payment_status': {
+                'code': move.payment_state,
+                'label': _(PAYMENT_LABELS.get(move.payment_state, 'Not paid')),
+            },
+        } for move in moves]
+
+    @api.model
+    def invoice_pdf(self, user, invoice_id):
+        """(filename, pdf bytes) of the customer's own invoice, or None."""
+        move = self._own_invoices(self._customer_partner_ids(user), [('id', '=', invoice_id)])
+        if not move:
+            return None
+        move = move.with_company(move.company_id)
+        # The official PDF once the invoice has been sent; otherwise print it now
+        # (a normal invoice print, not Odoo's "pro forma" fallback).
+        official = move._get_invoice_legal_documents('pdf')
+        if official:
+            return official['filename'], official['content']
+        # Same template choice as Odoo's own sending and portal (partner > journal > default)
+        report = self.env['account.move.send'].sudo()._get_default_pdf_report_id(move)
+        content, _type = self.env['ir.actions.report'].sudo().with_company(move.company_id)._render_qweb_pdf(
+            report.report_name, move.ids)
+        return move._get_invoice_report_filename(report=report), content
 
     # ------------------------------------------------------------------
     # Home
@@ -406,18 +567,16 @@ class MgsAppApi(models.AbstractModel):
     def dashboard(self, user):
         partner_ids = self._customer_partner_ids(user)
         Delivery = self.env['freight.delivery'].sudo()
-        today = fields.Date.context_today(self)
-        month_end = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
-        active = Delivery.search_count(self._delivery_domain(partner_ids, 'active'))
-        arriving = Delivery.search_count(self._delivery_domain(partner_ids) + [
-            ('expected_date', '>=', today), ('expected_date', '<=', month_end)])
+        active = Delivery.search_count(self._delivery_domain(partner_ids, 'on_the_way'))
+        arriving = Delivery.search_count(self._delivery_domain(partner_ids, 'arriving'))
         unread = self.env['mgs.app.notification'].sudo().search_count(
             [('user_id', '=', user.id), ('is_read', '=', False)])
         return {
             'customer': user.partner_id.commercial_partner_id.name,
             'balances': self.balances(user),
-            'active_deliveries': active,
-            'arriving_this_month': arriving,
+            'on_the_way': active,
+            'active_deliveries': active,  # same value, kept for older app builds
+            'arriving_this_month': arriving,  # list: GET /deliveries?scope=arriving
             'latest_receipts': self.receipts(user, limit=3)['items'],
             'unread_notifications': unread,
             'server_time': fields.Datetime.to_string(fields.Datetime.now()),

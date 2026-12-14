@@ -11,11 +11,15 @@ import re
 
 from odoo import http, _
 from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
-from odoo.http import request
+from odoo.http import content_disposition, request
+
+from ..models.app_api import AppInputError
 
 _logger = logging.getLogger(__name__)
 
 PREFIX = '/api/app/v1'
+NOT_CUSTOMER = 'This app is for Maanshiil customers. Staff accounts cannot sign in here.'
+RECEIPT_GONE = 'This receipt is no longer available.'
 
 
 class ApiError(Exception):
@@ -45,16 +49,27 @@ def api_endpoint(func):
         except AccessDenied as e:
             request.env.cr.rollback()
             return _error(401, 'access_denied', str(e) or _('Access denied.'))
-        except AccessError as e:
+        except AccessError:
+            # Odoo's text names internal models and fields: log it, show something plain
             request.env.cr.rollback()
-            return _error(403, 'forbidden', str(e))
-        except (UserError, ValidationError, ValueError) as e:
+            _logger.warning('Customer app: access error on %s', request.httprequest.path, exc_info=True)
+            return _error(403, 'forbidden', _('This information is not available for your account.'))
+        except AppInputError as e:
             request.env.cr.rollback()
             return _error(400, 'invalid_request', str(e))
+        except (UserError, ValidationError) as e:
+            # Raised by Odoo with messages written for people
+            request.env.cr.rollback()
+            return _error(400, 'invalid_request', str(e))
+        except ValueError:
+            # Python's own parsing errors: never show their text
+            request.env.cr.rollback()
+            _logger.warning('Customer app: invalid input on %s', request.httprequest.path, exc_info=True)
+            return _error(400, 'invalid_request', _('Some of the details sent are not valid. Please check them and try again.'))
         except Exception:
             request.env.cr.rollback()
             _logger.exception('Customer app API error on %s', request.httprequest.path)
-            return _error(500, 'server_error', _('Something went wrong. Please try again.'))
+            return _error(500, 'server_error', _('Something went wrong on our side. Please try again in a few minutes.'))
     return wrapper
 
 
@@ -63,7 +78,7 @@ def _body():
         try:
             return request.get_json_data() or {}
         except ValueError:
-            raise ApiError(400, 'invalid_json', _('The request body is not valid JSON.'))
+            raise ApiError(400, 'invalid_json', _('The app sent a request the server could not read. Please update the app or try again.'))
     return dict(request.httprequest.form)
 
 
@@ -71,12 +86,12 @@ def _customer():
     """The signed-in portal user, or a 401/403."""
     uid = request.session.uid
     if not uid:
-        raise ApiError(401, 'not_authenticated', _('Please sign in.'))
+        raise ApiError(401, 'not_authenticated', _('Your session has ended. Please sign in again.'))
     user = request.env['res.users'].sudo().browse(uid)
     if not user.exists() or not user.active:
-        raise ApiError(401, 'not_authenticated', _('Please sign in.'))
+        raise ApiError(401, 'not_authenticated', _('Your session has ended. Please sign in again.'))
     if not user.share:
-        raise ApiError(403, 'not_customer', _('This app is for customer accounts only.'))
+        raise ApiError(403, 'not_customer', _(NOT_CUSTOMER))
     return user
 
 
@@ -85,6 +100,7 @@ def _api():
 
 
 ROUTE = dict(type='http', auth='public', csrf=False, sitemap=False, save_session=True)
+
 
 
 class CustomerAppController(http.Controller):
@@ -112,7 +128,7 @@ class CustomerAppController(http.Controller):
             user = request.env['res.users'].sudo().browse(request.session.uid)
             if not user.share:
                 request.session.logout(keep_db=True)
-                raise ApiError(403, 'not_customer', _('This app is for customer accounts only.'))
+                raise ApiError(403, 'not_customer', _(NOT_CUSTOMER))
             self._register_device(user, body, strict=False)
             return _ok({'status': 'authenticated', 'profile': _api().profile(user)})
 
@@ -120,7 +136,7 @@ class CustomerAppController(http.Controller):
         user = request.env['res.users'].sudo().browse(pre_uid)
         if not user.share:
             request.session.logout(keep_db=True)
-            raise ApiError(403, 'not_customer', _('This app is for customer accounts only.'))
+            raise ApiError(403, 'not_customer', _(NOT_CUSTOMER))
         method = user._mfa_type()
         if method == 'totp_mail':
             self._send_code(user)
@@ -136,7 +152,7 @@ class CustomerAppController(http.Controller):
             raise ApiError(400, 'no_pending_login', _('Please sign in again.'))
         code = re.sub(r'\s', '', str(body.get('code') or ''))
         if not code.isdigit():
-            raise ApiError(400, 'invalid_code', _('Enter the 6-digit code.'))
+            raise ApiError(400, 'invalid_code', _('Enter the 6-digit code from your email.'))
         user = request.env['res.users'].browse(pre_uid)
         try:
             with user._assert_can_auth(user=user.id):
@@ -160,7 +176,7 @@ class CustomerAppController(http.Controller):
             raise ApiError(400, 'no_pending_login', _('Please sign in again.'))
         user = request.env['res.users'].sudo().browse(pre_uid)
         if user._mfa_type() != 'totp_mail':
-            raise ApiError(400, 'not_email_code', _('This account does not use email codes.'))
+            raise ApiError(400, 'not_email_code', _('This account uses an authenticator app for its code, not email.'))
         self._send_code(user)
         return _ok({'status': 'code_sent', 'email': _mask_email(user.email)})
 
@@ -270,10 +286,18 @@ class CustomerAppController(http.Controller):
 
     @http.route(f'{PREFIX}/receipts/<int:receipt_id>', methods=['GET'], **ROUTE)
     @api_endpoint
-    def receipt(self, receipt_id, **kw):
-        data = _api().receipt_detail(_customer(), receipt_id)
+    def receipt(self, receipt_id, items='1', **kw):
+        data = _api().receipt_detail(_customer(), receipt_id, include_items=str(items) not in ('0', 'false', 'no'))
         if data is None:
-            raise ApiError(404, 'not_found', _('Receipt not found.'))
+            raise ApiError(404, 'not_found', _(RECEIPT_GONE))
+        return _ok(data)
+
+    @http.route(f'{PREFIX}/receipts/<int:receipt_id>/items', methods=['GET'], **ROUTE)
+    @api_endpoint
+    def receipt_items(self, receipt_id, date_from=None, date_to=None, search=None, offset=0, limit=50, **kw):
+        data = _api().receipt_items(_customer(), receipt_id, date_from, date_to, search, offset, limit)
+        if data is None:
+            raise ApiError(404, 'not_found', _(RECEIPT_GONE))
         return _ok(data)
 
     @http.route(f'{PREFIX}/deliveries', methods=['GET'], **ROUTE)
@@ -286,8 +310,24 @@ class CustomerAppController(http.Controller):
     def delivery(self, delivery_id, **kw):
         data = _api().delivery_detail(_customer(), delivery_id)
         if data is None:
-            raise ApiError(404, 'not_found', _('Delivery not found.'))
+            raise ApiError(404, 'not_found', _('This delivery is no longer available.'))
         return _ok(data)
+
+    # ------------------------------------------------------------------
+    # Invoices (PDF of the customer's own posted invoices)
+    # ------------------------------------------------------------------
+    @http.route(f'{PREFIX}/invoices/<int:invoice_id>/pdf', methods=['GET'], **ROUTE)
+    @api_endpoint
+    def invoice_pdf(self, invoice_id, **kw):
+        result = _api().invoice_pdf(_customer(), invoice_id)
+        if result is None:
+            raise ApiError(404, 'not_found', _('This invoice is no longer available.'))
+        filename, content = result
+        return request.make_response(content, headers=[
+            ('Content-Type', 'application/pdf'),
+            ('Content-Length', len(content)),
+            ('Content-Disposition', content_disposition(filename, disposition_type='inline')),
+        ])
 
     # ------------------------------------------------------------------
     # Push devices and notifications
@@ -298,7 +338,7 @@ class CustomerAppController(http.Controller):
         user = _customer()
         body = _body()
         if not (body.get('push_token') or '').strip():
-            raise ApiError(400, 'missing_token', _('push_token is required.'))
+            raise ApiError(400, 'missing_token', _('Notifications could not be set up on this phone. Please try again.'))
         self._register_device(user, body)
         return _ok({'status': 'registered'})
 
@@ -328,7 +368,7 @@ class CustomerAppController(http.Controller):
         if not body.get('all'):
             ids = [int(i) for i in (body.get('ids') or []) if str(i).isdigit()]
             if not ids:
-                raise ApiError(400, 'missing_ids', _('Send "ids" or "all": true.'))
+                raise ApiError(400, 'missing_ids', _('Choose which notifications to mark as read.'))
             domain.append(('id', 'in', ids))
         request.env['mgs.app.notification'].sudo().search(domain).write({'is_read': True})
         return _ok({'unread': request.env['mgs.app.notification'].sudo().search_count(

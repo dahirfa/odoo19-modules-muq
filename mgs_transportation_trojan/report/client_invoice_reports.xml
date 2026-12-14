@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- Shared body of the UNICEF / WFP invoices. Expects `o` (account.move) and `variant` ('unicef' or 'wfp'). -->
+    <template id="report_invoice_trojan_client_document">
+        <t t-call="web.external_layout">
+            <t t-set="currency_symbol" t-value="o.currency_id.symbol or ''"/>
+            <t t-set="inv_lines" t-value="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')"/>
+            <t t-set="waybills" t-value="[w for w in inv_lines.trip_id.mapped('waybill') if w]"/>
+            <t t-set="ap_months" t-value="['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.']"/>
+            <t t-set="client" t-value="o.partner_id"/>
+            <t t-set="client_address" t-value="', '.join(p for p in [client.street, client.street2, client.city, client.state_id.code, client.country_id.code] if p)"/>
+            <t t-set="client_phones" t-value="client.phone or ''"/>
+
+            <div class="page">
+                <style>
+                    /* Open Sans ships with Odoo (web/static/fonts/google), but only Regular is registered */
+                    @font-face { font-family: 'MGS Open Sans'; font-weight: 400; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-Regular.ttf') format('truetype'); }
+                    @font-face { font-family: 'MGS Open Sans'; font-weight: 700; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-Bold.ttf') format('truetype'); }
+                    @font-face { font-family: 'MGS Open Sans SemiBold'; font-weight: 400; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-SemiBold.ttf') format('truetype'); }
+                    /* Tahoma-like bold for values; wkhtmltopdf can't select the condensed face by name, so a renamed copy is served from the module */
+                    @font-face { font-family: 'MGS DejaVu Condensed'; font-weight: 700; src: url('/mgs_transportation_trojan/static/src/fonts/MGSDejaVuCondensed-Bold.ttf') format('truetype'); }
+
+                    .mgs_inv { color: #333333; font-family: 'MGS Open Sans', 'Open Sans', Arial, sans-serif; }
+                    .mgs_inv .mgs_lbl {
+                        font-family: 'MGS Open Sans SemiBold', 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                        font-weight: normal;
+                        font-size: 19px;
+                        line-height: 1.25;
+                        color: #3a3a3a;
+                    }
+                    .mgs_inv .mgs_val,
+                    .mgs_inv .mgs_lines th,
+                    .mgs_inv .mgs_lines td,
+                    .mgs_inv .mgs_note {
+                        font-family: 'MGS DejaVu Condensed', Tahoma, Verdana, sans-serif;
+                        font-weight: bold;
+                        font-size: 13.3px;
+                        line-height: 1.25;
+                        color: #333333;
+                    }
+
+                    /* INVOICE title + Date / Invoice No / Vendor No */
+                    .mgs_inv_head { margin-bottom: 4px; }
+                    .mgs_inv_head_side { float: left; width: 33%; }
+                    .mgs_inv_head_mid { float: left; width: 34%; text-align: center; }
+                    .mgs_inv_title {
+                        font-family: 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                        font-weight: bold;
+                        font-size: 33.5px;
+                        line-height: 1.2;
+                        color: #3a3a3a;
+                        padding-top: 2px;
+                    }
+                    .mgs_inv_meta_wrap { float: right; width: 33%; text-align: right; }
+                    .mgs_inv_meta {
+                        display: inline-block;
+                        text-align: left;
+                        font-family: 'MGS Open Sans SemiBold', 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                        font-size: 13.3px;
+                        line-height: 1.15;
+                        color: #3a3a3a;
+                    }
+                    .mgs_inv_clear { clear: both; }
+
+                    /* Boxed rows: each row is its own table; the following ones drop their top border to avoid double lines */
+                    table.mgs_inv_row {
+                        width: 100%;
+                        table-layout: fixed;
+                        border-collapse: collapse;
+                        margin: 0;
+                    }
+                    table.mgs_inv_row > tbody > tr > td,
+                    table.mgs_inv_row > thead > tr > th {
+                        border: 3px solid #3c3c3c;
+                        padding: 4px 7px 5px 7px;
+                        vertical-align: top;
+                        background-color: transparent;
+                    }
+                    table.mgs_next > tbody > tr:first-child > td,
+                    table.mgs_lines > thead > tr > th { border-top: 0; }
+                    .mgs_inv .mgs_gap { margin-top: 8px; }
+
+                    /* Lines table */
+                    .mgs_inv .mgs_lines th { text-align: left; vertical-align: middle; padding: 5px 7px; }
+                    .mgs_inv .mgs_lines td { vertical-align: middle; padding: 5px 7px; }
+                    .mgs_inv .mgs_lines tr.mgs_total_row td { padding: 4px 7px 6px 7px; }
+                    .mgs_inv .mgs_lines td.mgs_total_amount { font-size: 14.4px; }
+
+                    .mgs_inv .mgs_words { font-size: 12.2px; }
+                    .mgs_inv .mgs_decl_lbl { text-decoration: underline; }
+                    .mgs_inv .mgs_sign_lbl { font-size: 19.5px; }
+                    .mgs_inv .mgs_sign_text {
+                        font-family: 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                        font-weight: normal;
+                        font-size: 19px;
+                        color: #3a3a3a;
+                        margin-top: 16px;
+                    }
+                    .mgs_inv .mgs_note { font-size: 12.2px; }
+                    .mgs_inv .mgs_note_left { float: left; margin-top: 6px; }
+                    .mgs_inv .mgs_note_right { float: right; margin-top: 18px; margin-right: 7.5%; }
+                </style>
+
+                <div class="mgs_inv">
+                    <!-- Title and invoice references -->
+                    <div class="mgs_inv_head">
+                        <div class="mgs_inv_head_side">&#160;</div>
+                        <div class="mgs_inv_head_mid"><div class="mgs_inv_title">INVOICE</div></div>
+                        <div class="mgs_inv_meta_wrap">
+                            <div class="mgs_inv_meta">
+                                <div>Date: <t t-out="('%s %s, %s' % (ap_months[o.invoice_date.month - 1], o.invoice_date.day, o.invoice_date.year)) if o.invoice_date else 'Manual'"/></div>
+                                <div>Invoice: <t t-out="o.name if o.name and o.name != '/' else 'Manual'"/></div>
+                                <div>Vendor No: None</div>
+                                <div style="text-align: right;">(Original)</div>
+                            </div>
+                        </div>
+                        <div class="mgs_inv_clear"/>
+                    </div>
+
+                    <!-- Bank details / Client -->
+                    <table class="mgs_inv_row o_ignore_layout_styling">
+                        <tr>
+                            <td style="width: 50%; height: 152px;">
+                                <div class="mgs_lbl">Bank Details:</div>
+                                <div class="mgs_val mgs_gap">
+                                    <div>Bank Name: STANBIC BANK KENYA LTD</div>
+                                    <div>A/C Name: TROJAN ENTERPRISES LTD</div>
+                                    <div>A/C No: 0100003290365</div>
+                                    <div>SWIFT CODE: SBICKENX</div>
+                                    <div>Branch: INTERNATIONAL BRANCH</div>
+                                    <div>NAIROBI, KE</div>
+                                </div>
+                            </td>
+                            <td style="width: 50%;">
+                                <div class="mgs_lbl">Client:</div>
+                                <div class="mgs_val mgs_gap">
+                                    <div><t t-out="client.name or 'Manual'"/></div>
+                                    <div><t t-out="client_address or ''"/></div>
+                                    <div><t t-out="client_phones or ''"/></div>
+                                    <div><t t-out="client.email or ''"/></div>
+                                    <div><t t-out="client.website or ''"/></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <!-- Manual waybills / Section + Contract (UNICEF) or TPO No (WFP) -->
+                    <table class="mgs_inv_row mgs_next o_ignore_layout_styling">
+                        <tr>
+                            <td style="width: 50%; height: 56px;">
+                                <div class="mgs_lbl">Manual Waybill (s):</div>
+                                <div class="mgs_val mgs_gap"><t t-out="(', '.join(waybills) + ',') if waybills else 'Manual'"/></div>
+                            </td>
+                            <t t-if="variant == 'unicef'">
+                                <td style="width: 24.5%;">
+                                    <div class="mgs_lbl">Section:</div>
+                                    <div class="mgs_val mgs_gap"><t t-out="o.load_id.section_id.name or 'Manual'"/></div>
+                                </td>
+                                <td style="width: 25.5%;">
+                                    <div class="mgs_lbl">Contract Payment No:</div>
+                                    <div class="mgs_val mgs_gap"><t t-out="o.load_id.contract_num or ''"/></div>
+                                </td>
+                            </t>
+                            <t t-else="">
+                                <td style="width: 50%;">
+                                    <div class="mgs_lbl">TPO No:</div>
+                                    <div class="mgs_val mgs_gap"><t t-out="o.load_id.contract_num or ''"/></div>
+                                </td>
+                            </t>
+                        </tr>
+                    </table>
+
+                    <!-- Electronic waybills / Terms of payment -->
+                    <table class="mgs_inv_row mgs_next o_ignore_layout_styling">
+                        <tr>
+                            <td style="width: 74.5%; height: 64px;">
+                                <div class="mgs_lbl">Electronic Waybill (s):</div>
+                                <div class="mgs_val" style="margin-top: 6px;">None</div>
+                            </td>
+                            <td style="width: 25.5%;" class="mgs_val">
+                                <div style="margin-top: 12px;">Terms of Payment:</div>
+                                <div><t t-out="o.invoice_payment_term_id.name or ''"/></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <!-- Terms of delivery -->
+                    <table class="mgs_inv_row mgs_next o_ignore_layout_styling">
+                        <tr>
+                            <td class="mgs_val" style="height: 40px;">
+                                <div>Terms of Delivery</div>
+                                <div>None</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <!-- Lines -->
+                    <table class="mgs_inv_row mgs_lines o_ignore_layout_styling">
+                        <thead>
+                            <tr t-if="variant == 'unicef'">
+                                <th style="width: 17%; height: 40px;">Truck</th>
+                                <th style="width: 8%;">Service Order #</th>
+                                <th style="width: 17%;">Loading Point</th>
+                                <th style="width: 17%;">Offloading Point</th>
+                                <th style="width: 8%;">MTs</th>
+                                <th style="width: 8%;">KMs</th>
+                                <th style="width: 8%;">Rate (<t t-out="currency_symbol"/>)</th>
+                                <th style="width: 17%;">Amount (<t t-out="currency_symbol"/>)</th>
+                            </tr>
+                            <tr t-else="">
+                                <th style="width: 17%; height: 34px;">Truck</th>
+                                <th style="width: 17%;">LTI No</th>
+                                <th style="width: 17%;">Loading Point</th>
+                                <th style="width: 17%;">Offloading Point</th>
+                                <th style="width: 7.5%;">MTs</th>
+                                <th style="width: 7.5%;">Rate (<t t-out="currency_symbol"/>)</th>
+                                <th style="width: 17%;">Amount (<t t-out="currency_symbol"/>)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="inv_lines" t-as="line">
+                                <t t-set="trip" t-value="line.trip_id"/>
+                                <t t-set="truck_names" t-value="[n for n in [(line.truck_id or trip.truck_id).name, (line.trailer_id or trip.trailer_id).name] if n]"/>
+                                <!-- MTs: billed weight for weight pricing, otherwise the capacity used for pricing -->
+                                <t t-if="trip and trip.pricing_type == 'weight'">
+                                    <t t-set="mts" t-value="str(round(line.quantity, 3))"/>
+                                </t>
+                                <t t-elif="trip">
+                                    <t t-set="mts" t-value="str(round(trip.trailer_capacity if trip.bill_trailer else trip.truck_capacity + trip.trailer_capacity, 3))"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-set="mts" t-value="'Manual'"/>
+                                </t>
+                                <tr>
+                                    <td><t t-out="' / '.join(truck_names) or 'Manual'"/></td>
+                                    <td t-if="variant == 'unicef'"><t t-out="trip.service_order or 'Manual'"/></td>
+                                    <td t-else=""><t t-out="trip.lti_no or ''"/></td>
+                                    <td><t t-out="trip.pickup_city.name or 'Manual'"/></td>
+                                    <td><t t-out="trip.delivery_city.name or 'Manual'"/></td>
+                                    <td><t t-out="mts"/></td>
+                                    <td t-if="variant == 'unicef'">
+                                        <t t-out="trip.tons"/>
+                                    </td>
+                                    <td><t t-out="'{:,.2f}'.format(trip.rate if trip else line.price_unit)"/></td>
+                                    <td><t t-out="currency_symbol"/><t t-out="'{:,.2f}'.format(line.price_subtotal)"/></td>
+                                </tr>
+                            </t>
+                            <tr class="mgs_total_row">
+                                <td t-att-colspan="7 if variant == 'unicef' else 6"
+                                    t-att-style="'vertical-align: top; height: 34px;' if variant == 'unicef' else 'vertical-align: bottom; height: 32px;'">Total</td>
+                                <td class="mgs_total_amount"
+                                    t-att-style="'vertical-align: bottom;' if variant == 'unicef' else 'vertical-align: top;'">
+                                    <t t-out="currency_symbol"/><t t-out="'{:,.2f}'.format(o.amount_total)"/>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Amount in words -->
+                    <table class="mgs_inv_row mgs_next o_ignore_layout_styling">
+                        <tr>
+                            <td style="height: 54px;">
+                                <div class="mgs_lbl">Amount Chargeable (in words):</div>
+                                <div class="mgs_val mgs_words" style="margin-top: 4px;"><t t-out="o._mgs_amount_total_words()"/></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <!-- Declaration / Signature -->
+                    <table class="mgs_inv_row mgs_next o_ignore_layout_styling">
+                        <tr>
+                            <td style="width: 50%; height: 72px;">
+                                <div class="mgs_lbl mgs_decl_lbl">Declaration:</div>
+                                <div class="mgs_val mgs_words" style="margin-top: 20px;">Accounts are due on demand</div>
+                            </td>
+                            <td style="width: 50%;">
+                                <div class="mgs_lbl mgs_sign_lbl">FOR TROJAN ENTERPRISES LTD</div>
+                                <div class="mgs_sign_text">Authorized Signature</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="mgs_note mgs_note_left">Thank you for using our services.</div>
+                    <div class="mgs_note mgs_note_right">This is a Computer Generated Invoice</div>
+                    <div class="mgs_inv_clear"/>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="report_invoice_unicef">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="variant" t-value="'unicef'"/>
+                <t t-call="mgs_transportation_trojan.report_invoice_trojan_client_document"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_invoice_wfp">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="variant" t-value="'wfp'"/>
+                <t t-call="mgs_transportation_trojan.report_invoice_trojan_client_document"/>
+            </t>
+        </t>
+    </template>
+
+    <!-- Report Actions -->
+    <record id="action_report_invoice_unicef" model="ir.actions.report">
+        <field name="name">UNICEF Invoice</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mgs_transportation_trojan.report_invoice_unicef</field>
+        <field name="report_file">mgs_transportation_trojan.report_invoice_unicef</field>
+        <field name="print_report_name">'UNICEF Invoice - %s' % (object.name or '')</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_invoice_wfp" model="ir.actions.report">
+        <field name="name">WFP Invoice</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mgs_transportation_trojan.report_invoice_wfp</field>
+        <field name="report_file">mgs_transportation_trojan.report_invoice_wfp</field>
+        <field name="print_report_name">'WFP Invoice - %s' % (object.name or '')</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

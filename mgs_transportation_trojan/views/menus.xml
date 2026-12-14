@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+
+
+    <menuitem id="dispatch_main" groups="group_dispatching_user_own_document,group_dispatching_user_all_document,group_dispatching_finance_user,group_dispatching_manager" name="Transportation" action="load_list_action" web_icon="mgs_transportation_trojan,static/description/icon.png"/>
+
+    <menuitem id="load_menu" name="Batch" parent="dispatch_main" action="load_list_action" sequence="1"/>
+
+    <menuitem id="trip_main_menu" name="Waybills" action="trip_list_action" parent="dispatch_main" sequence="2"/>
+
+
+    <menuitem id="dispatch_reporting_menu" name="Reports" parent="dispatch_main" sequence="3"/>
+
+    <menuitem parent="dispatch_reporting_menu" name="Truck Statement" action="mgs_transportation_trojan_truck_statement_action" id="truck_statement_report_wiz" sequence="1"/>
+
+
+
+    <menuitem id="dispatch_config_menu" name="Configuration" parent="dispatch_main" sequence="4"/>
+    <menuitem id="configutation" name="Settings" parent="dispatch_config_menu" sequence="4" action="action_mgs_transportation_trojan_configuration_dispatch"/>
+    <menuitem id="truck_menu" name="Trucks" parent="dispatch_config_menu" action="truck_list_action"/>
+    <menuitem id="section_menu" name="Sections" parent="dispatch_config_menu" action="mgs_transportation_trojan_sections_action"/>
+    <menuitem id="sub_section_menu" name="Sub Sections" parent="dispatch_config_menu" action="mgs_transportation_trojan_sub_sections_action"/>
+    <menuitem id="quotation_types_menu" name="Quotation Types" parent="dispatch_config_menu" action="mgs_transportation_trojan_quotation_types_action"/>
+    <menuitem id="make_menu" name="Make" parent="dispatch_config_menu" action="make_list_action"/>
+    <menuitem id="trailer_menu" name="Trailers" parent="dispatch_config_menu" action="trailer_list_action"/>
+    <menuitem id="dispatch_city_menu" name="Cities" parent="dispatch_config_menu" action="city_list_action"/>
+    <menuitem id="dispatch_state_menu" name="States" parent="dispatch_config_menu" action="state_list_action"/>
+    <menuitem id="truck_type_menu" name="Truck type" parent="dispatch_config_menu" action="truck_type_list_action"/>
+    <menuitem id="trailer_type_menu" name="Trailer Type" parent="dispatch_config_menu" action="trailer_type_list_action"/>
+    <menuitem id="ifta_menu" name="IFTA" parent="dispatch_config_menu" action="ifta_list_action"/>
+    <menuitem id="driver_menu" name="Driver" parent="dispatch_config_menu" action="driver_list_action"/>
+    <menuitem id="consignee_menu" name="Consignees" parent="dispatch_config_menu" action="driver_list_action_partners"/>
+
+</odoo>

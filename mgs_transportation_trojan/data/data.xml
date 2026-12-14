@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<odoo>
+    <record model="ir.sequence" id="seq_load">
+        <field name="name">Transportation Load</field>
+        <field name="code">load.dispatch</field>
+        <field name="prefix">BATCH/%(year)s/%(month)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id"></field>
+    </record>
+
+    <record model="ir.sequence" id="seq_quotation">
+        <field name="name">Quotation Number</field>
+        <field name="code">quotation.number</field>
+        <field name="prefix">QT</field>
+        <field name="padding">6</field>
+        <field name="company_id"></field>
+    </record>
+    
+    <record model="ir.sequence" id="seq_load_line">
+        <field name="name">Transportation Trip</field>
+        <field name="code">load.dispatch.line</field>
+        <field name="prefix">TR/</field>
+        <field name="padding">5</field>
+        <field name="company_id"></field>
+    </record>
+</odoo>

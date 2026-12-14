@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+
+
+        <record model="ir.ui.view" id="truck_form_view">
+            <field name="name">truck.form</field>
+            <field name="model">truck.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="Trucks Form">
+                    <sheet>
+                        <widget name="web_ribbon" title="Archived" bg_color="bg-danger" invisible="active == True"/>
+                        <group>
+                            <group>
+                                <field name="name"/>
+                                <field name="eld"/>
+                                <field name="make_id"/>
+                                <field name="plate"/>
+                                <field name="trailer_id"/>
+                                <field name="type_id"/>
+                                <field name="trucking_no"/>
+                                <field name="country"/>
+                                <field name="state"/>
+                                <field name="is_working"/>
+                                <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                            </group>
+                            <group>
+                                <field name="analytic_acc_id"/>
+                                <field name="capacity"/>
+                                <field name="vin"/>
+                                <field name="driver_id" context="{'default_is_driver':True,'driver_role':'driver'}"/>
+                                <field name="assistant_id" context="{'driver_role':'assistant'}" />
+                                <field name="ifta_id"/>
+                                <field name="rpm_loaded"/>
+                                <field name="rpm_empty"/>
+                                <field name="rph"/>
+                                <field name="Weight"/>
+                                <field name="truck_owner"/>
+                                <field name="partner_id" invisible="truck_owner != 'type2'"/>
+                                <field name="vendor_pays_for_expenses" invisible="truck_owner != 'type2'"/>
+                                <field name="commission" force_save="1" widget="percentage" invisible="1"/>
+                                <!-- <field name="tag_id"/> -->
+                                <field name="active" invisible='1'/>
+                            </group>
+                        </group>
+                        <group>
+                            <field name="note"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="truck_tree_view">
+            <field name="name">truck.tree</field>
+            <field name="model">truck.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="Trucks">
+                    <!-- <header>
+                    <button name="get_tag_id" string="GET TAG" type="object" class="oe_highlight"/>
+                </header> -->
+                    <field name="name"/>
+                    <!-- <field name="tag_id"/> -->
+                    <field name="eld"/>
+                    <field name="make_id"/>
+                    <field name="plate"/>
+                    <field name="type_id"/>
+                    <field name="active" invisible='1'/>
+                </list>
+            </field>
+        </record>
+
+        <record id="truck_view_search" model="ir.ui.view">
+            <field name="name">truck.view.search</field>
+            <field name="model">truck.dispatch</field>
+            <field name="arch" type="xml">
+                <search string="Truck Search">
+                    <field name="name"/>
+                    <!-- <field name="tag_id"/> -->
+                    <field name="eld"/>
+                    <field name="make_id"/>
+                    <field name="plate"/>
+                    <field name="type_id"/>
+
+
+                    <separator />
+                    <filter name="truck_owner" string="Company Truck" domain="[('truck_owner', '=', 'type1')]"/>
+                    <filter name="truck_owner" string="Third Party Truck" domain="[('truck_owner', '=', 'type2')]"/>
+
+                    <filter string="Unarchived" name="inactive" domain="[('active', '=', True)]"/>
+                    <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+
+
+
+                    <group name="group_by">
+                        <filter name="groub_by_partner_id" string="Partner" context="{'group_by': 'partner_id'}" />
+                        <filter name="groub_by_truck_owner" string="Truck Owner" context="{'group_by': 'truck_owner'}" />
+                    </group>
+                </search>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="truck_list_action">
+            <field name="name">Trucks</field>
+            <field name="res_model">truck.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Truck</p>
+            </field>
+        </record>
+
+
+
+
+
+
+
+
+
+
+        <record model="ir.ui.view" id="trailer_form_view">
+            <field name="name">trailer.form</field>
+            <field name="model">trailer.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="Trailers Form">
+                    <sheet>
+                        <group>
+                            <group>
+                                <field name="name"/>
+                                <field name="make_id"/>
+                                <field name="plate"/>
+                                <field name="country"/>
+                                <field name="state"/>
+                                <field name="is_third_party_trailer"/>
+                            </group>
+                            <group>
+                                <field name="analytic_acc_id"/>
+                                <field name="capacity"/>
+                                <field name="type_id"/>
+                                <field name="trucking_no"/>
+                                <field name="vin"/>
+                                <field name="weight"/>
+                                <field name="equipment"/>
+                                <field name="is_working"/>
+                                <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+
+                            </group>
+                        </group>
+                        <group>
+                            <field name="note"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="trailer_tree_view">
+            <field name="name">trailer.tree</field>
+            <field name="model">trailer.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="Trailers">
+                    <field name="name"/>
+                    <field name="trucking_no"/>
+                    <field name="vin"/>
+                    <field name="make_id"/>
+                    <field name="plate"/>
+                    <field name="type_id"/>
+                </list>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="trailer_list_action">
+            <field name="name">Trailer</field>
+            <field name="res_model">trailer.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Trailer
+                </p>
+            </field>
+        </record>
+
+
+
+
+        <!-- <record id="view_res_partner_form_inherit" model="ir.ui.view">
+            <field name="name">Consignee</field>
+            <field name="model">res.partner</field>
+            <field name="type">form</field>
+            <field name="inherit_id" ref="base.view_partner_form"/>
+            <field name="arch" type="xml">
+                <p class="o_view_nocontent_smiling_face">Enter the first Consignee</p>
+            </field>
+        </record> -->
+
+        <record model="ir.actions.act_window" id="driver_list_action_partners">
+            <field name="name">Consignees</field>
+            <field name="res_model">res.partner</field>
+            <field name="view_mode">list,form</field>
+            <field name="context">{'default_is_consignee':True}</field>
+            <field name="domain">[('is_consignee','=',True)]</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Driver</p>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="driver_list_action">
+            <field name="name">Driver</field>
+            <field name="res_model">hr.employee</field>
+            <field name="view_mode">list,form</field>
+            <field name="context">{'default_is_driver': True}</field>
+            <field name="domain">[('is_driver', '=', True)]</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Driver</p>
+            </field>
+        </record>
+
+        <record id="view_employee_form_inherit_driver_role" model="ir.ui.view">
+            <field name="name">hr.employee.form.inherit.driver.role</field>
+            <field name="model">hr.employee</field>
+            <field name="inherit_id" ref="hr.view_employee_form"/>
+            <field name="arch" type="xml">
+                <field name="work_phone" position="after">
+                    <field name="driver_role" groups="mgs_transportation_trojan.group_dispatching_user_own_document"/>
+                </field>
+            </field>
+        </record>
+
+
+        <record model="ir.ui.view" id="make_form_view">
+            <field name="name">Make.form</field>
+            <field name="model">make.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="Make Form">
+                    <sheet>
+                        <group>
+                            <field name="name" placeholder="Name"/>
+                            <field name="code" placeholder="Short Code"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="make_tree_view">
+            <field name="name">Make.form</field>
+            <field name="model">make.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="Makers">
+                    <field name="name"/>
+                    <field name="code"/>
+                </list>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="make_list_action">
+            <field name="name">Make</field>
+            <field name="res_model">make.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Maker
+                </p>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="truck_type_form_view">
+            <field name="name">Truck Type.form</field>
+            <field name="model">truck_type.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="Truck Type Form">
+                    <sheet>
+                        <group>
+                            <field name="name" placeholder="Name"/>
+                            <field name="code" placeholder="Short Code"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+
+                        </group>
+
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="truck_type_tree_view">
+            <field name="name">truck_type.tree</field>
+            <field name="model">truck_type.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="Makers">
+                    <field name="name"/>
+                    <field name="code"/>
+                </list>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="truck_type_list_action">
+            <field name="name">Truck Type</field>
+            <field name="res_model">truck_type.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Type
+                </p>
+            </field>
+        </record>
+
+
+        <record model="ir.ui.view" id="trailer_type_form_view">
+            <field name="name">Trailer Type.form</field>
+            <field name="model">trailer_type.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="Trailer Type Form">
+                    <sheet>
+                        <group>
+                            <field name="name" placeholder="Name"/>
+                            <field name="code" placeholder="Short Code"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="trailer_type_tree_view">
+            <field name="name">trailer_type.tree</field>
+            <field name="model">trailer_type.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="Makers">
+                    <field name="name"/>
+                    <field name="code"/>
+                </list>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="trailer_type_list_action">
+            <field name="name">Trailer Type</field>
+            <field name="res_model">trailer_type.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first Type
+                </p>
+            </field>
+        </record>
+
+
+
+        <record model="ir.ui.view" id="ifta_form_view">
+            <field name="name">ifta.form</field>
+            <field name="model">ifta.dispatch</field>
+            <field name="arch" type="xml">
+                <form string="IFTA Group Form">
+                    <sheet>
+                        <group>
+                            <field name="name" placeholder="Name"/>
+                            <field name="code" placeholder="Short Code"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+
+                    </sheet>
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+
+        <record model="ir.ui.view" id="ifta_tree_view">
+            <field name="name">ifta.tree</field>
+            <field name="model">ifta.dispatch</field>
+            <field name="arch" type="xml">
+                <list string="IFTA Group">
+                    <field name="name"/>
+                    <field name="code"/>
+                </list>
+            </field>
+        </record>
+
+        <record model="ir.actions.act_window" id="ifta_list_action">
+            <field name="name">IFTA Group</field>
+            <field name="res_model">ifta.dispatch</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first IFTA Group
+                </p>
+            </field>
+        </record>
+
+
+        <record model="ir.actions.act_window" id="state_list_action">
+            <field name="name">States</field>
+            <field name="res_model">res.country.state</field>
+            <field name="view_mode">list,form</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">Enter the first City
+                </p>
+            </field>
+        </record>
+
+
+
+        <!-- <record id="view_account_analytic_account_tree_inherit" model="ir.ui.view">
+        <field name="name">driver.form</field>
+        <field name="model">account.analytic.account</field>
+        <field name="type">tree</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_list"/>
+        <field name="arch" type="xml">
+				<field name="debit"/>                
+        </field>
+    </record>
+ -->
+
+
+
+
+    </data>
+
+</odoo>

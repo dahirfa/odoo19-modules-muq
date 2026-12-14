@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+    <record id="mgs_transportation_trojan_truck_statement_form" model="ir.ui.view">
+        <field name="name">mgs_transportation_trojan.truck_statement.form</field>
+        <field name="model">mgs_transportation_trojan.truck_statement.wizard</field>
+        <field name="arch" type="xml">
+            <form string="">
+                <sheet>
+
+                    <group>
+                        <group>
+                            <field name="batch_id" options="{'no_create': True, 'no_create_edit':True}" />
+                        </group>
+
+                        <group>
+                            <field name="truck_id" options="{'no_create': True, 'no_create_edit':True}" />
+                        </group>
+                    </group>
+
+                </sheet>
+                <footer>
+                    <button name="confirm" type="object" string="View"/>
+                    <button string="Cancel" special="cancel" class="oe_link"/>
+
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="mgs_transportation_trojan_truck_statement_action" model="ir.actions.act_window">
+        <field name="name">Truck Statement</field>
+        <field name="res_model">mgs_transportation_trojan.truck_statement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+   
+</odoo>

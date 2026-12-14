@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <template id="quoation_template_mgs">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="currency_symbol" t-value="doc.company_id.currency_id.symbol or ''"/>
+                    <t t-set="lines" t-value="doc.quotation_line_ids.sorted('id')"/>
+                    <t t-set="trip_lines" t-value="lines.filtered(lambda l: l.origin_id or l.dest_id)"/>
+                    <t t-set="subject_trucks" t-value="', '.join('%s*%.2fMT' % (l.no_of_trucks, l.truck_capacity) for l in trip_lines)"/>
+                    <t t-set="subject_origins" t-value="' / '.join(trip_lines.origin_id.mapped('name'))"/>
+                    <t t-set="subject_dests" t-value="' / '.join(trip_lines.dest_id.mapped('name'))"/>
+                    <t t-set="doc_date" t-value="doc.date.strftime('%d %b %Y') if doc.date else 'Manual'"/>
+
+                    <div class="page">
+                        <style>
+                            /* Open Sans ships with Odoo (web/static/fonts/google), but only Regular is registered */
+                            @font-face { font-family: 'MGS Open Sans'; font-weight: 400; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-Regular.ttf') format('truetype'); }
+                            @font-face { font-family: 'MGS Open Sans SemiBold'; font-weight: 400; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-SemiBold.ttf') format('truetype'); }
+                            @font-face { font-family: 'MGS Open Sans'; font-weight: 700; src: url('/web/static/fonts/google/Open_Sans/Open_Sans-Bold.ttf') format('truetype'); }
+                            .mgs_lta {
+                                font-family: 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                                color: #333333;
+                                margin-top: 4px;
+                            }
+                            .mgs_semibold { font-family: 'MGS Open Sans SemiBold', 'MGS Open Sans', 'Open Sans', Arial, sans-serif; font-weight: normal; }
+                            .mgs_lta_box {
+                                border: 1.5px solid #555555;
+                                border-radius: 8px;
+                            }
+                            .mgs_lta_title {
+                                background-color: #3b8fdc;
+                                border-bottom: 1.5px solid #2a6fb0;
+                                border-radius: 6px 6px 0 0;
+                                padding: 10px 20px 9px 20px;
+                                font-size: 27px;
+                                font-weight: normal;
+                                line-height: 1.25;
+                                color: #3a4a5c;
+                            }
+                            .mgs_lta_body { padding: 6px 10px 8px 10px; }
+
+                            /* Date / Client / Contract fields */
+                            .mgs_lta_fields { font-size: 14.5px; line-height: 1.6; }
+                            .mgs_lta_col { float: left; }
+                            .mgs_lta_col_left { width: 34%; text-align: left; padding-top: 3px; }
+                            .mgs_lta_col_mid { width: 38%; text-align: center; padding-top: 3px; }
+                            .mgs_lta_col_right { width: 28%; text-align: right; }
+                            .mgs_lta_clear { clear: both; }
+
+                            .mgs_lta_subject {
+                                font-size: 14.5px;
+                                line-height: 1.5;
+                                text-align: center;
+                                margin: 5px 0 5px 0;
+                            }
+
+                            /* Lines table: single collapsed border, total row inside */
+                            table.mgs_lta_table {
+                                width: 100%;
+                                border-collapse: collapse;
+                                border: 1.5px solid #222222;
+                                margin: 0;
+                            }
+                            table.mgs_lta_table th,
+                            table.mgs_lta_table td {
+                                border: 1.5px solid #222222;
+                                padding: 3px 5px;
+                                vertical-align: top;
+                                background-color: transparent;
+                            }
+                            table.mgs_lta_table th,
+                            table.mgs_lta_table tr.mgs_lta_total_row td {
+                                font-family: 'MGS Open Sans', 'Open Sans', Arial, sans-serif;
+                            }
+                            table.mgs_lta_table th {
+                                font-size: 15.5px;
+                                font-weight: bold;
+                                text-align: left;
+                                padding-top: 4px;
+                                padding-bottom: 3px;
+                            }
+                            table.mgs_lta_table td {
+                                font-size: 14.5px;
+                                line-height: 1.35;
+                                padding-bottom: 4px;
+                            }
+                            table.mgs_lta_table td.mgs_type { font-size: 11.5px; }
+                            table.mgs_lta_table td.mgs_rate { font-size: 11px; text-align: center; }
+                            table.mgs_lta_table td.mgs_center { text-align: center; }
+                            table.mgs_lta_table tr.mgs_lta_total_row td {
+                                font-size: 17px;
+                                font-weight: bold;
+                                padding: 4px 5px;
+                                vertical-align: middle;
+                            }
+
+                            .mgs_lta_sign { margin-top: 60px; font-size: 15px; font-weight: bold; line-height: 1.6; }
+                            .mgs_lta_sign_line { width: 190px; border-top: 1px solid #555555; margin-bottom: 6px; }
+                            .mgs_lta_note { text-align: center; font-size: 13.5px; margin-top: 28px; color: #333333; }
+                        </style>
+
+                        <div class="mgs_lta">
+                            <div class="mgs_lta_box">
+                                <div class="mgs_lta_title">
+                                    Confirmation of LTA Rates: (S/No. <span t-out="doc.quotation_num or 'Manual'"/>)
+                                </div>
+
+                                <div class="mgs_lta_body">
+                                    <div class="mgs_lta_fields mgs_semibold">
+                                        <div class="mgs_lta_col mgs_lta_col_left">
+                                            <div>Date: <span t-out="doc_date"/></div>
+                                            <div>S/N: <span t-out="doc.quotation_num or 'Manual'"/></div>
+                                        </div>
+                                        <div class="mgs_lta_col mgs_lta_col_mid">
+                                            <div>Client: <span t-out="doc.customer_id.name or 'Manual'"/></div>
+                                            <div>Section: <span t-out="doc.section_id.name or 'Manual'"/></div>
+                                        </div>
+                                        <div class="mgs_lta_col mgs_lta_col_right">
+                                            <div>Contract #: <span t-out="doc.contract_num or '-'"/></div>
+                                        </div>
+                                        <div class="mgs_lta_clear"/>
+                                    </div>
+
+                                    <div class="mgs_lta_subject mgs_semibold">
+                                        Subject: Transport Cost Estimate for <t t-out="subject_trucks or 'Manual'"/>
+                                        truck(s) from <t t-out="subject_origins or 'Manual'"/>
+                                        to <t t-out="subject_dests or 'Manual'"/>.
+                                    </div>
+
+                                    <table class="mgs_lta_table mgs_semibold o_ignore_layout_styling">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 12%;">Type</th>
+                                                <th style="width: 8%;">RO #</th>
+                                                <th style="width: 7.5%;">Trucks</th>
+                                                <th style="width: 9.5%;">Capacity</th>
+                                                <th style="width: 13%;">Origin</th>
+                                                <th style="width: 12.5%;">Destination</th>
+                                                <th style="width: 9.5%;">Distance</th>
+                                                <th style="width: 8%;">Days</th>
+                                                <th style="width: 8%;">Rate</th>
+                                                <th style="width: 12%;">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-set="total_amount" t-value="0.0"/>
+                                            <t t-foreach="lines" t-as="line">
+                                                <!-- Subtotal: same rules as the batch quotation lines -->
+                                                <t t-if="line.batch_type == 'local'">
+                                                    <t t-set="subtotal" t-value="float(line.distance or 0.0) * float(line.rate or 0.0) * line.no_of_trucks"/>
+                                                </t>
+                                                <t t-elif="line.batch_type == 'long distance' and line.pricing_type == 'distance'">
+                                                    <t t-set="subtotal" t-value="float(line.truck_capacity or 0.0) * float(line.distance or 0.0) * float(line.rate or 0.0) * line.no_of_trucks"/>
+                                                </t>
+                                                <t t-elif="line.batch_type == 'long distance'">
+                                                    <t t-set="subtotal" t-value="float(line.distance or 0.0) * float(line.rate or 0.0) * line.no_of_trucks"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <t t-set="subtotal" t-value="float(line.rate or 0.0)"/>
+                                                </t>
+                                                <t t-set="total_amount" t-value="total_amount + subtotal"/>
+
+                                                <tr>
+                                                    <td class="mgs_type"><t t-out="line.quotation_type.name or ''"/></td>
+                                                    <td><t t-out="line.release_order or ''"/></td>
+                                                    <td class="mgs_center"><t t-out="line.no_of_trucks"/></td>
+                                                    <td class="mgs_center"><t t-out="('%.2f' % line.truck_capacity) if line.truck_capacity else ''"/>MT</td>
+                                                    <td><t t-out="line.origin_id.name or ''"/></td>
+                                                    <td><t t-out="line.dest_id.name or 'None'"/></td>
+                                                    <td class="mgs_center"><t t-out="('%.2f' % line.distance) if line.distance else '-'"/></td>
+                                                    <td class="mgs_center">1</td>
+                                                    <td class="mgs_rate"><t t-out="currency_symbol"/><t t-out="'{:,.2f}'.format(float(line.rate or 0.0))"/></td>
+                                                    <td class="mgs_center"><t t-out="currency_symbol"/><t t-out="'{:,.2f}'.format(subtotal)"/></td>
+                                                </tr>
+                                            </t>
+                                            <tr class="mgs_lta_total_row">
+                                                <td colspan="9" style="text-align: right;">Total Amount:</td>
+                                                <td class="mgs_center" style="white-space: nowrap;">
+                                                    <t t-out="currency_symbol"/><t t-out="'{:,.2f}'.format(total_amount)"/>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+
+                                    <div class="mgs_lta_sign">
+                                        <div class="mgs_lta_sign_line"/>
+                                        <div>Prepared By: <t t-out="doc.create_uid.name or ''"/></div>
+                                        <div>Date: <t t-out="doc_date"/></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mgs_lta_note">This is Computer Generated</div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+
+
+    <!-- Report Actions -->
+    <record id="action_print_report_quotation_mgs" model="ir.actions.report">
+        <field name="name">Quotation</field>
+        <field name="model">load.dispatch</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="binding_view_types">form</field>
+        <field name="report_name">mgs_transportation_trojan.quoation_template_mgs</field>
+        <field name="report_file">mgs_transportation_trojan.quoation_template_mgs</field>
+        <field name="print_report_name">'Quotation'</field>
+        <field name="binding_model_id" ref="model_load_dispatch" />
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+    </record>
+</odoo>

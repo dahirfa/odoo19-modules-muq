@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record model="ir.ui.view" id="inherit_anlytic_line_search_view_dispatch">
+        <field name="name">account.analytic.line</field>
+        <field name="model">account.analytic.line</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_line_filter"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='date']" position="after">
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document"/>
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" />
+
+                <group name="groupby">
+                    <filter string="Batch" groups="mgs_transportation_trojan.group_dispatching_user_own_document" name="group_load_id" context="{'group_by': 'load_id'}"/>
+                    <filter string="Truck" groups="mgs_transportation_trojan.group_dispatching_user_own_document" name="group_truck_id" context="{'group_by': 'truck_id'}"/>
+                </group>
+
+            </xpath>
+
+        </field>
+    </record>
+
+    <record model="ir.ui.view" id="inherit_anlytic_line_tree_view_dispatch">
+        <field name="name">account.analytic.line</field>
+        <field name="model">account.analytic.line</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_line_tree"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='account_id']" position="after">
+                <!-- <field name="load_id" /> -->
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+            </xpath>
+
+        </field>
+    </record>
+
+
+
+
+    <record model="ir.ui.view" id="inherit_hr_expense_dispatch">
+        <field name="name">hr.expense.inherit.transpo</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='analytic_distribution']" position="after">
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" invisible="load_id == False" readonly="1" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+            </xpath>
+
+            <field name="date" position="after">
+                <field name="bill_trailer" groups="mgs_transportation_trojan.group_dispatching_user_own_document" invisible="load_id == False"/>
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" required="load_id != False" invisible="load_id == False" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}" />
+                <!-- <field name="trailer_id" required="load_id != False" invisible="load_id == False" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}" /> -->
+            </field>
+
+        </field>
+    </record>
+
+    <record model="ir.ui.view" id="mgs_inherit_hr_expense_view_search_view_dispatch">
+        <field name="name">hr.expense.inherit.transpo</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='employee_id']" position="after">
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" />
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" />
+            </xpath>
+
+        </field>
+    </record>
+
+    <record model="ir.ui.view" id="mgs_inherit_hr_expense_view_tree_view_dispatch">
+        <field name="name">hr.expense.inherit.transpo</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='employee_id']" position="before">
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional='show'/>
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional='show'/>
+            </xpath>
+
+        </field>
+    </record>
+
+
+    <record model="ir.ui.view" id="inherit_move_form_view_dispatch">
+        <field name="name">account.move.load</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='ref']" position="after">
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" invisible="move_type != 'entry'"/>
+
+            </xpath>
+
+
+            <xpath expr="//notebook/page[@name='other_info']" position="inside">
+                <group>
+                    <!-- <group><field name="project_id" readonly="1"/></group> -->
+                    <group>
+                        <!-- <field name="analytic_account_id"/> -->
+                        <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+                    </group>
+                </group>
+            </xpath>
+
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="before">
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" invisible='1'/>
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+                <field name="trailer_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+            </xpath>
+
+            <xpath expr="//field[@name='line_ids']/list/field[@name='debit']" position="before">
+                <field name="load_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" invisible='1'/>
+                <field name="truck_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" invisible="load_id == False" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+                <field name="trailer_id" groups="mgs_transportation_trojan.group_dispatching_user_own_document" optional="show" invisible="load_id == False" options="{'no_create': True, 'no_open': True, 'no_create_edit': True}"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

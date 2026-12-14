@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- Batches -->
+    <record model="ir.ui.view" id="load_tree_view">
+        <field name="name">load.tree</field>
+        <field name="model">load.dispatch</field>
+        <field name="arch" type="xml">
+            <list string="Batches">
+                <field name="name"/>
+                <field name="customer_id"/>
+                <field name="pricing_type"/>
+                <field name="date" />
+                <field name="reference"/>
+                <field name="section_id"/>
+                <field name="sub_section_id"/>
+                <field name="currency_id" invisible="1"/>
+                <!-- <field name="rate_by_distance" widget="monetary"/> -->
+                <!-- <field name="rate_by_weight" widget="monetary"/> -->
+                <field name="state" widget="badge" decoration-info="state == 'new'" decoration-warning="state=='running'" decoration-success="state=='closed'" decoration-danger="state=='canceled'"/>
+            </list>
+        </field>
+    </record>
+
+    <record model="ir.ui.view" id="load_form_view">
+        <field name="name">load.form</field>
+        <field name="model">load.dispatch</field>
+        <field name="arch" type="xml">
+            <form string="Batch Form">
+                <header>
+                    <field name="state" widget="statusbar" statusbar_visible="new,running"/>
+                    <button name="start_load" string="Start" type="object" invisible="state != 'new'" class="oe_highlight"/>
+                    <button confirm="Are you sure you want to close this month?" string="Close" name="close_load" type="object" invisible="state != 'running'" class="oe_highlight"/>
+                    <button confirm="Are you sure you want to cancel?" string="Cancel" name="cancel_load" type="object" invisible="state not in ('new','running')"/>
+                    <button confirm="Are you sure you want to Reset to New?" string="Reset to New" name="reset_to_new" type="object" invisible="state not in  ('closed', 'canceled')"/>
+
+
+                    <button confirm="Are you sure you want to create invoice?" invisible="state == 'new'" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" string="Create Invoice" name="create_invoice" type="object"/>
+                    <button confirm="Are you sure you want to create Bills?" invisible="state == 'new'" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" string="Create Bills" name="create_vendor_bills" type="object"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" text="CLOSED" bg_color="bg-success" invisible="state != 'closed'" />
+                    <widget name="web_ribbon" text="CANCELED" bg_color="bg-danger" invisible="state != 'canceled'"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button type="object" name="view_trips" class="o_form_field o_stat_info  text-info" icon="fa-truck">
+                            <field string="Waybills" name="trip_count" class="text-info" widget="statinfo"/>
+                        </button>
+
+
+                        <button type="object" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" name="view_expense" class="o_form_field o_stat_info text-danger" icon="fa-usd">
+                            <field string="Expenses" class="text-danger" name="expense_count" widget="statinfo"/>
+                        </button>
+
+                        <button type="object" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" name="view_bill" class="o_form_field o_stat_info text-warning" icon="fa-pencil-square-o">
+                            <field string="Bills" class="text-warning" name="bill_count" widget="statinfo"/>
+                        </button>
+
+                        <button type="object" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" name="view_debit_notes" class="o_form_field o_stat_info text-danger" icon="fa-pencil-square-o">
+                            <field string="Deductions" class="text-danger" name="refund_count" widget="statinfo"/>
+                        </button>
+
+                        <button type="object" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" name="view_invoice" class="o_form_field o_stat_info text-primary" icon="fa-pencil-square-o">
+                            <field string="Invoices" name="invoice_count" class="text-primary" widget="statinfo"/>
+                        </button>
+
+                        <button type="object" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" name="view_cost_and_revenue_analytic" class="o_form_field o_stat_info text-success" width="160" icon="fa-usd" string="Cost &amp; Revenue">
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="Batch No." />
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="reference" readonly= "state != 'new'"/>
+                            <field name="customer_id" placeholder="Customer" readonly= "state in ('closed','canceled')"/>
+                            <!-- <field name="batch_type" readonly= "state in ('closed','canceled')"/> -->
+
+                            <field name="currency_id" invisible="1"/>
+                            <!-- <field name="pricing_type" invisible="batch_type == 'local'" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user"/>
+                            <field name="rate_by_distance" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="pricing_type != 'distance' or batch_type == 'local'" widget="monetary"/>
+                            <field name="rate_by_weight" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="pricing_type != 'weight' or batch_type == 'local'" widget="monetary"/>
+                            <field name="rate_by_day" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="batch_type != 'local'" widget="monetary"/> -->
+                            <field name="analytic_acc_id" readonly="1"/>
+                            <field name="billed" invisible="1"/>
+                            <field name="invoice_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="date" readonly= "state in ('closed','canceled')"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company" />
+                            <field name="section_id" readonly= "state in ('closed','canceled')"/>
+                            <field name="sub_section_id" readonly= "state in ('closed','canceled')"/>
+                            <field name="contract_num" />
+                        </group>
+                    </group>
+
+                    <!-- Other Info -->
+                    <notebook>
+                        <page string="Other Info">
+                            <group >
+                                <field string="Quotation Reference" name="quotation_num" placeholder="Quotation Number." />
+                            </group>
+
+                            <field name="quotation_line_ids">
+                                <list editable='bottom'>
+                                    <field name="currency_id" column_invisible="1" />
+                                    <field name="quotation_type"  />
+                                    <field name="sn" optional="hidden" />
+                                    <!-- <field name="bill_trailer" optional="show" /> -->
+                                    <field name="release_order" optional="show" />
+                                    <field name="batch_type"  />
+                                    <field name="pricing_type" readonly="batch_type == 'local'"  />
+                                    <!-- <field name="rate_by_distance" sum="Total Distance Rate" readonly="batch_type == 'local' or pricing_type != 'distance'" optional="show" />
+                                    <field name="rate_by_weight" sum="Total Weight Rate" readonly="batch_type == 'local' or pricing_type != 'weight'" optional="show" />
+                                    <field name="rate_by_day" sum="Total Rate by Day" readonly="batch_type != 'local'" optional="show" /> -->
+                                    <!-- <field name="truck_id" /> -->
+                                    <field name="no_of_trucks"  />
+                                    <field name="truck_capacity"  />
+                                    <!-- <field name="contract_no" optional="show" /> -->
+                                    <field name="origin_id"  />
+                                    <field name="dest_id"  />
+                                    <field name="distance" string="Weight/Distance/Days"  />
+                                    <field name="rate" />
+                                    <field name="subtotal" string="Subtotal" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+
+                </sheet>
+
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="load_list_action">
+        <field name="name">Batches</field>
+        <field name="res_model">load.dispatch</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first Batch
+            </p>
+        </field>
+    </record>
+
+    <!-- Cities -->
+    <record model="ir.ui.view" id="city_form_view">
+        <field name="name">city.form</field>
+        <field name="model">city.dispatch</field>
+        <field name="arch" type="xml">
+            <form string="Cities Form">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name" placeholder="Name"/>
+                        </group>
+                        <group>
+                            <field name="state_id" placeholder="State"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.ui.view" id="city_tree_view">
+        <field name="name">city.tree</field>
+        <field name="model">city.dispatch</field>
+        <field name="arch" type="xml">
+            <list string=" Citties">
+                <field name="name"/>
+                <field name="state_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="city_list_action">
+        <field name="name">Cities</field>
+        <field name="res_model">city.dispatch</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first City
+            </p>
+        </field>
+    </record>
+</odoo>

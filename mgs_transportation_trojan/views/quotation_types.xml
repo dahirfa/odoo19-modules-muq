@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- Quotation Types -->
+    <record id="mgs_transportation_trojan_quotation_types_list" model="ir.ui.view">
+        <field name="name">mgs.quoation.types.tree</field>
+        <field name="model">mgs.quoation.types</field>
+        <field name="arch" type="xml">
+            <list string="Quotation Types">
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mgs_transportation_trojan_quotation_types_form" model="ir.ui.view">
+        <field name="name">mgs.quoation.types.form</field>
+        <field name="model">mgs.quoation.types</field>
+        <field name="arch" type="xml">
+            <form string="">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="/" />
+                        </h1>
+                    </div>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="mgs_transportation_trojan_quotation_types_action">
+        <field name="name">Quotation Types</field>
+        <field name="res_model">mgs.quoation.types</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first Quotation Type
+            </p>
+        </field>
+    </record>
+
+</odoo>

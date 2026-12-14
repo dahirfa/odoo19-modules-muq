@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- SECTIONS -->
+    <record id="mgs_transportation_trojan_sections_list" model="ir.ui.view">
+        <field name="name">mgs.transportation.trojan.sections.tree</field>
+        <field name="model">mgs.transportation.trojan.sections</field>
+        <field name="arch" type="xml">
+            <list string="Sections">
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mgs_transportation_trojan_sections_form" model="ir.ui.view">
+        <field name="name">mgs.transportation.trojan.sections.form</field>
+        <field name="model">mgs.transportation.trojan.sections</field>
+        <field name="arch" type="xml">
+            <form string="">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="/" />
+                        </h1>
+                    </div>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="mgs_transportation_trojan_sections_action">
+        <field name="name">Sections</field>
+        <field name="res_model">mgs.transportation.trojan.sections</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first Section
+            </p>
+        </field>
+    </record>
+
+    <!-- SUB SECTIONS -->
+    <record id="mgs_transportation_trojan_sub_sections_list" model="ir.ui.view">
+        <field name="name">mgs.transportation.trojan.sub.sections.tree</field>
+        <field name="model">mgs.transportation.trojan.sub.sections</field>
+        <field name="arch" type="xml">
+            <list string="Sections">
+                <field name="name"/>
+                <field name="section_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mgs_transportation_trojan_sub_sections_form" model="ir.ui.view">
+        <field name="name">mgs.transportation.trojan.sub.sections.form</field>
+        <field name="model">mgs.transportation.trojan.sub.sections</field>
+        <field name="arch" type="xml">
+            <form string="">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="/" />
+                        </h1>
+                    </div>
+                    <group>
+                        <field name="section_id"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="mgs_transportation_trojan_sub_sections_action">
+        <field name="name">Sub Sections</field>
+        <field name="res_model">mgs.transportation.trojan.sub.sections</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first Sub Section
+            </p>
+        </field>
+    </record>
+
+
+</odoo>

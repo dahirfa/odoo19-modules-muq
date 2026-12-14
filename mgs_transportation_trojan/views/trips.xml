@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="load_line_dispatch_tree" model="ir.ui.view">
+        <field name="name">load.line.dispatch.tree</field>
+        <field name="model">load.line.dispatch</field>
+        <field name="arch" type="xml">
+            <list string="">
+                <header>
+                    <!-- <button name="start_trip" string="Start The Trip" type="object" class="oe_highlight"/>
+                <button confirm="Are you sure you want to Mark as Finished?" string="Mark as Finished" name="mark_as_finished" type="object" class="oe_highlight"/>
+                <button confirm="Are you sure you want to cancel the Trip?" string="Cancel" name="cancel_load" type="object" />
+                <button confirm="Are you sure you want to Reset to New?" string="Reset to New" name="reset_to_new" type="object" />
+             -->
+
+                    <button confirm="Are you sure" name="dispatch_trip" string="Transport" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Loaded" name="mark_as_loaded" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" name="start_trip" string="Start The Trip" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Arrived" name="mark_as_arrived" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Finished" name="mark_as_finished" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Complete" name="complete_load" type="object" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Cancel" name="cancel_load" type="object" />
+                    <button confirm="Are you sure" string="Reset to New" name="reset_to_new" type="object" />                    
+                    <!-- <button confirm="Are you Ok" string="Compute" name="compute_amount_total" type="object" /> -->
+
+                </header>
+                <field name="name" optional="show"/>
+                <field name="load_id"/>
+                <field name="truck_id" optional="show"/>
+                <field name="vendor_id" optional="show"/>
+                <field name="partner_id" optional="show"/>
+                <field name="pickup_city" optional="show"/>
+                <field name="pickup_address" optional="hide"/>
+                <field name="dispatched_time" optional="hide"/>
+                <field name="loaded_on_time" optional="hide"/>
+                <field name="delivery_state" optional="show"/>
+                <field name="delivery_city" optional="show"/>
+                <field name="arrived_on_time" optional="hide"/>
+                <field name="finished_on_time" optional="hide"/>
+                <field name="tons" sum="Total" optional="show"/>
+                <field name="rate" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" optional="show"/>
+                <field name="currency_id" optional="show" invisible="1"/>
+                <field name="amount_total" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" optional="show" sum="Total"/>
+                <field name="state" widget="badge" optional="show" decoration-success="state in ('finished','invoiced')" decoration-info="state in ('new','dispatched')" decoration-warning="state in ('on_road', 'loaded', 'arrived')" decoration-danger="state == 'cancel'"/>
+            </list>
+        </field>
+    </record>
+
+
+    <record id="dispatch_trips_search_view" model="ir.ui.view">
+        <field name="name">dispatch.trips.search</field>
+        <field name="model">load.line.dispatch</field>
+        <field name="arch" type="xml">
+            <search string="">
+                <field name="partner_id"/>
+                <field name="name"/>
+                <field name="load_id"/>
+                <field name="truck_id"/>
+                <field name="tons"/>
+                <field name="driver_id"/>
+                <field name="vendor_id"/>
+
+
+
+                <filter string="Offloaded" name="finished" domain="[('state','=','finished')]" />
+                <filter string="Arrived" name="arrived" domain="[('state','=','arrived')]" />
+                <filter string="On Road" name="on_road" domain="[('state','=','on_road')]" />
+                <filter string="Loaded" name="loaded" domain="[('state','=','loaded')]" />
+                <filter string="Transported" name="dispatched" domain="[('state','=','dispatched')]" />
+                <filter string="Draft" name="new" domain="[('state','=','new')]" />
+
+                <group>
+                    <filter name="group_by_partner_id" string="Customer" context="{'group_by':'partner_id'}"/>
+                    <filter name="group_by_vendor_id" string="Sub-Contractor" context="{'group_by':'vendor_id'}"/>
+                    <filter name="group_by_truck_id" string="Truck" context="{'group_by':'truck_id'}"/>
+                    <filter name="group_by_load_id" string="Batch" context="{'group_by':'load_id'}"/>
+                </group>
+
+                <group>
+                    <filter name="group_by_state" string="Status" context="{'group_by':'state'}"/>
+                </group>
+
+
+
+
+            </search>
+        </field>
+    </record>
+
+
+    <record id="load_line_dispatch_form" model="ir.ui.view">
+        <field name="name">load.line.dispatch.form</field>
+        <field name="model">load.line.dispatch</field>
+        <field name="arch" type="xml">
+            <form string="">
+                <header>
+                    <field name="state" widget="statusbar" statusbar_visible="new,dispatched,loaded,on_road,arrived,finished,invoiced" statusbar_colors='{"on_road":"blue","finished":"green","cancel":"red"}'/>
+                    <button confirm="Are you sure" name="dispatch_trip" string="Transportation" type="object" invisible="state != 'new'" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Loaded" name="mark_as_loaded" type="object" invisible="state != 'dispatched'" class="oe_highlight"/>
+                    <button confirm="Are you sure" name="start_trip" string="Start The Trip" type="object" invisible="state != 'loaded'" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Arrived" name="mark_as_arrived" type="object" invisible="state != 'on_road'" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Mark as Finished" name="mark_as_finished" type="object" invisible="state != 'arrived'" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Complete" name="complete_load" type="object" invisible="state != 'finished'" class="oe_highlight"/>
+                    <button confirm="Are you sure" string="Cancel" name="cancel_load" type="object" invisible="state not in ('new','dispatched','loaded','on_road','arrived')"/>
+                    <button confirm="Are you sure" string="Reset to New" name="reset_to_new" type="object" invisible="state != ('finished','cancel')"/>
+                    <button name="action_open_switch_wizard" string="Switch" type="object" class="btn-primary" icon="fa-exchange"/>
+                </header>
+
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="/" readonly="1"/>
+                        </h1>
+                    </div>
+
+                    <group string="Pricing Info">
+                        <group>
+                            <field name="batch_type" required="1" readonly="state != 'new'" />                            
+                            <field name="pricing_type" readonly="state != 'new'" required="batch_type != 'local'" invisible="batch_type == 'local'" /> 
+                        </group>
+                        <group>
+                            <field name="rate_by_distance" readonly="state != 'new'" invisible="batch_type == 'local' or pricing_type != 'distance'" />                            
+                            <field name="rate_by_weight" readonly="state != 'new'" invisible="batch_type == 'local' or pricing_type != 'weight'" />                            
+                            <field name="rate_by_day" readonly="state != 'new'" invisible="batch_type != 'local'" />      
+                        </group>
+                    </group>
+
+                    <group string="General Info">
+                        <group>
+                            <field name="is_transportation_manager" invisible="1" />
+                            <field name="is_switch" invisible="1" />
+                            <field name="date" readonly= "state != 'new'"/>
+                            <field name="trip_to_batch_rate" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" readonly= "state == 'invoiced'"/>
+                            <!-- <field name="document_type" invis readonly= "state != 'new'"/> -->
+                            <field name="is_subcontractor" readonly= "state == 'invoiced'" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible= "1"/>
+                            <field name="subcontractor_rate_type" required="is_subcontractor != False" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="is_subcontractor == False" readonly= "state == 'invoiced'"/>
+                        </group>
+                        <group>
+                            <field name="tons" readonly= "state != 'new'"/>
+                            <field name="bill_trailer" readonly= "state != 'new'" />
+                            <field name="service_order" readonly= "state != 'new'" />
+                            <field name="waybill" readonly= "state != 'new'"/>
+                            <field name="lti_no" readonly= "state != 'new'"/>
+                            <!-- <field name="atl" invisible="document_type != 'ATL'" readonly= "state != 'new'"/> -->
+                            <field name="subcontractor_fixed_amount" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="subcontractor_rate_type != 'fixed'" readonly= "state == 'invoiced'"/>
+                            <field name="subcontractor_rate" string="Rate" groups="mgs_transportation_trojan.group_dispatching_manager,mgs_transportation_trojan.group_dispatching_finance_user" invisible="subcontractor_rate_type != 'rate'" readonly= "state == 'invoiced'"/>
+                        </group>
+
+                    </group>
+
+                    <group string="Pick-up Info">
+                        <group>
+                            
+                            <field name="dispatched_time" readonly= "state != 'new'"/>
+                            <field name="notes_for_pickup" readonly= "state != 'new'"/>
+                        </group>
+                        <group>
+                            
+                            <field name="loaded_on_time" readonly= "state != 'new'"/>
+                            <field name="pickup_master_Note" readonly= "state != 'new'"/>
+                        </group>
+                    </group>
+
+                    <group string="Delivery Info">
+                        <group>
+                            <field name="consignee_id" readonly= "state != 'new'"/>
+                            <field name="pickup_state"  readonly= "state != 'new'"/>
+                            <field name="pickup_address" readonly= "state != 'new'"/>
+
+                            <field name="delivery_state"  readonly= "state != 'new'"/>
+                            <field name="delivery_address" readonly= "state != 'new'"/>
+                            <field name="delivery_contact_Name" readonly= "state != 'new'"/>
+                            <field name="arrived_on_time" readonly= "state != 'new'"/>
+                            <field name="notes_for_delivery" readonly= "state != 'new'"/>
+                        </group>
+                        <group>
+                            <field name="consignee_phone" readonly= "state != 'new'"/>
+                            <field name="pickup_city"  readonly= "state != 'new'" domain="[('state_id','=', pickup_state)]"/>
+                            <field name="pickup_address2" readonly= "state != 'new'"/>
+
+                            <field name="delivery_city" readonly= "state != 'new'"  domain="[('state_id','=', delivery_state)]"/>
+                            <field name="delivery_address2" readonly= "state != 'new'"/>
+                            <field name="delivery_contact_Phone" readonly= "state != 'new'"/>
+                            <field name="finished_on_time" readonly= "state != 'new'"/>
+                            <field name="delivery_master_Note" readonly= "state != 'new'"/>
+                        </group>
+                    </group>
+
+                    <group string="Truck Info">
+                        <group>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="truck_id" readonly= "state != 'new'"/>
+                            <field name="trailer_id" readonly= "state != 'new'"/>
+                            <field name="truck_capacity" readonly= "state == 'invoiced'"/>
+                            <field name="trailer_capacity" readonly= "state == 'invoiced'"/>
+                        </group>
+                        <group>
+                            <field name="driver_id" readonly="state == 'dispatched'"/>
+                            <field name="bill_id" readonly="1"/>
+                            <field name="load_id" readonly="1" required="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page invisible="not switch_ids" string="Switch Lines">
+                            <field name="switch_ids" readonly="not is_transportation_manager">
+                                <list>
+                                    <field name="truck_id"/>
+                                    <field name="distance" sum="Total Weight/Distance/Days"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+
+                </sheet>
+
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+
+
+    <record model="ir.actions.act_window" id="trip_list_action">
+        <field name="name">Waybills</field>
+        <field name="res_model">load.line.dispatch</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the first Trip
+            </p>
+        </field>
+    </record>
+
+
+</odoo>

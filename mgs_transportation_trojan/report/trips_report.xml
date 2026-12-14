@@ -1,0 +1,164 @@
+<odoo>
+
+    <record id="action_report_truck_statement" model="ir.actions.report">
+        <field name="name">Truck Financial Report</field>
+        <field name="model">mgs_transportation_trojan.truck_statement.wizard</field>
+        <field name="report_type">qweb-html</field>
+        <field name="report_name">mgs_transportation_trojan.truck_statement</field>
+        <field name="report_file">mgs_transportation_trojan.truck_statement</field>
+        <field name="binding_type">report</field>
+    </record>
+
+
+    <template id="truck_statement" name="truck_statement">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout" t-lang="en_US">
+                <div class="page">
+                    <div class="container" style="font-size:12px;font-family:Arial;margin-top:1px;">
+                        <div
+                            style="font-weight: bold; font-size: 22px; text-align: center; background-color: #EAECEE; border: 1px solid #EAECEE;">
+                            <span>Truck Statement</span>
+                        </div>
+                        <br />
+
+
+                        <div class="row"
+                            style="margin-top: 32px; margin-bottom: 32px; !important;font-size: 15px; font-family: 'Lato-Reg'">
+
+                            <div class="col-2" t-if="form['truck_id'][2]">
+                                <strong>Subcontractor<p class="m-0" t-esc="form['truck_id'][2]" /></strong>
+                            </div>
+                            <div class="col-2" t-if="form['truck_id'][1]">
+                                <strong>Truck<p class="m-0" t-esc="form['truck_id'][1]" /></strong>
+                            </div>
+
+                            <div class="col-4" t-if="company_id" groups="base.group_multi_company">
+                                <strong>Company:</strong>
+                                <span
+                                    style="border: 1px solid black; padding: 1px; border-radius: 4px; background: #eeebeb; margin-right: 2px "
+                                    t-esc="company_id.name" />
+                            </div>
+
+                            <div class="col-4" t-if="form['batch_id'][1]">
+                                <strong>Batch<p class="m-0" t-esc="form['batch_id'][1]" /></strong>
+                            </div>
+
+                            
+
+                        </div>
+                        <table class="table table-condensed table-sm" style="font-size:13px">
+                            <thead>
+                                <tr>
+                                    <th
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;">
+                                        Date</th>
+                                    <th
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;"
+                                        colspan="3">Description</th>
+                                    <th
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;"
+                                        class="text-right">Amount</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <t t-set="total_amount" t-value="0" />
+
+                                <t t-foreach="trips(form['batch_id'][0],form['truck_id'][0])"
+                                    t-as="trip">
+                                    <tr style="font-weight: bold;">
+                                        <td
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;">
+                                            <span t-esc="trip.date" />
+                                        </td>
+                                        <td
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;"
+                                            colspan="3">
+                                            <span>Transportation Trip #<span t-esc="trip.name" />
+                                                (Tons:<span t-esc="trip.tons" />||Rate:<span
+                                                    t-esc="'{0:,.2f}'.format(trip.rate_by_distance if trip.pricing_type == 'distance' else trip.rate_by_weight)" />)</span>
+                                        </td>
+                                        <td class="text-right"
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;">
+                                            <span t-esc="'{0:,.2f}'.format(trip.amount_total)" />
+                                        </td>
+                                    </tr>
+
+                                    <tr style="font-weight: bold;">
+                                        <td
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;">
+                                            <span>-</span>
+                                        </td>
+                                        <td
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529; "
+                                            colspan="3">
+                                            <span>Commission</span>
+                                        </td>
+                                        <td class="text-right"
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529; color:red;">
+                                            <span t-esc="'{0:,.2f}'.format(trip.amount_commission)" />
+                                        </td>
+                                    </tr>
+                                    <t t-set="total_amount" t-value="total_amount+trip.amount_total" />
+                                    <t t-set="total_amount"
+                                        t-value="total_amount+trip.amount_commission" />
+                                </t>
+                                <tr>
+                                    <td colspan="5"
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;height: 19px" />
+                                </tr>
+                                <t t-foreach="exps(form['batch_id'][0],form['truck_id'][0])"
+                                    t-as="exp">
+                                    <tr>
+                                        <!-- <td nowrap="nowrap" style="padding: 0.30rem;border-top:
+                                        1px solid #212529;border-bottom: 1px solid #212529;"/> -->
+                                        <td nowrap="nowrap"
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;">
+                                            <span t-esc="exp[2]['date']" />
+                                        </td>
+                                        <td
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;"
+                                            colspan="3">
+                                            <span t-esc="exp[2]['name']" />
+                                        </td>
+                                        <td nowrap="nowrap"
+                                            style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529; color:red;"
+                                            class="text-right">
+                                            <span t-esc="'{0:,.2f}'.format(-exp[2]['price_unit'])" />
+                                        </td>
+                                    </tr>
+                                    <t t-set="total_amount"
+                                        t-value="total_amount-exp[2]['price_unit']" />
+
+                                </t>
+
+
+                                <tr>
+                                    <td colspan="5"
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529;height: 19px" />
+                                </tr>
+                                <tr style="font-weight: bold">
+
+                                    <td
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529"
+                                        colspan="4">
+                                        <span style="color: blue; font-weight: bold;">TOTAL </span>
+                                    </td>
+
+                                    <td
+                                        style="padding: 0.30rem;border-top: 1px solid #212529;border-bottom: 1px solid #212529"
+                                        class="text-right">
+                                        <span style="color: blue; font-weight: bold;"
+                                            t-esc="'{0:,.2f}'.format(total_amount)" />
+                                    </td>
+
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div> <!--container-->
+
+                </div> <!--page-->
+            </t> <!--web.external_layout-->
+        </t> <!--web.html_container-->
+    </template>
+</odoo>

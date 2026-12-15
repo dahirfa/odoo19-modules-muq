@@ -221,9 +221,9 @@
             <field name="model">hr.employee</field>
             <field name="inherit_id" ref="hr.view_employee_form"/>
             <field name="arch" type="xml">
-                <field name="work_phone" position="after">
+                <xpath expr="//div[@id='o_work_information']/group/field[@name='parent_id']" position="after">
                     <field name="driver_role" groups="mgs_transportation_trojan.group_dispatching_user_own_document"/>
-                </field>
+                </xpath>
             </field>
         </record>
 

@@ -1,3 +1,5 @@
+from lxml import etree
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import Form, tagged
 
@@ -66,6 +68,20 @@ class TestMasterData(TrojanCommon):
             ('employee_ids.is_driver', '=', True), ('employee_ids.driver_role', '=', 'driver'),
         ])
         self.assertIn(self.driver, drivers)
+
+    def test_driver_role_on_employee_form(self):
+        officer = self._create_user('dr_officer', self.group_own + self.env.ref('hr.group_hr_user'))
+        plain = self._create_user('dr_plain', self.env.ref('hr.group_hr_user'))
+        arch = self.env['hr.employee'].with_user(officer).get_views([(False, 'form')])['views']['form']['arch']
+        node = etree.fromstring(arch).xpath("//field[@name='driver_role']")
+        self.assertEqual(len(node), 1)
+        self.assertEqual(node[0].getparent().tag, 'group')
+        self.assertEqual(node[0].getprevious().get('name'), 'parent_id')
+        arch = self.env['hr.employee'].with_user(plain).get_views([(False, 'form')])['views']['form']['arch']
+        self.assertNotIn('driver_role', arch)
+        with Form(self.driver_employee.with_user(officer)) as form:
+            form.driver_role = 'assistant'
+        self.assertEqual(self.driver_employee.driver_role, 'assistant')
 
     def test_section_quotation_type_records(self):
         self.assertEqual(self.sub_section.section_id, self.section)

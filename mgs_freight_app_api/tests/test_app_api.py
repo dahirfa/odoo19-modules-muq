@@ -1,5 +1,7 @@
 import json
 import re
+from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.tests import HttpCase, tagged
@@ -70,6 +72,28 @@ class TestCustomerAppApi(HttpCase):
         # One shared container (A and B), one draft container with A only
         cls.shared = delivery('MSCU1234567', cls.rec_a | cls.rec_b, 'confirm')
         cls.draft = delivery('TGHU7654321', cls.rec_a, 'draft')
+
+    def setUp(self):
+        super().setUp()
+        self._codes = iter([])
+        self.sent = []
+        Codes = type(self.env['mgs.app.mail.code'])
+        test = self
+
+        def fake_code(_self):
+            return next(test._codes)
+        self.startPatcher(patch.object(Codes, '_new_code', fake_code))
+        MailMail = type(self.env['mail.mail'])
+        original = MailMail.create
+
+        def capture(model, vals_list):
+            for vals in (vals_list if isinstance(vals_list, list) else [vals_list]):
+                test.sent.append(dict(vals))
+            return original(model, vals_list)
+        self.startPatcher(patch.object(MailMail, 'create', capture))
+
+    def _mail_text(self, mail):
+        return str(mail.get('body_html') or mail.get('body') or '')
 
     # helpers ---------------------------------------------------------
     def _login(self, login, password):
@@ -556,6 +580,7 @@ class TestCustomerAppApi(HttpCase):
         # Full app flow: code email sent, no extra "new device" email, wrong code refused, right code works
         Mail = self.env['mail.mail'].sudo()
         before = Mail.search([]).ids
+        self._codes = iter(['424242'])
         res, body = self._login('a@example.com', 'Customer-A-pass1')
         self.assertEqual(body['data']['status'], 'code_required', body)
         self.assertEqual(body['data']['method'], 'email')
@@ -565,12 +590,12 @@ class TestCustomerAppApi(HttpCase):
         self.assertFalse(new_mails.filtered(lambda m: 'New Connection' in (m.subject or '')))
         res = self.url_open(f'{PREFIX}/auth/verify', json={'code': '000000'}, method='POST')
         self.assertEqual(res.status_code, 401, res.text)
-        code, _exp = self.user_a.sudo()._get_totp_mail_code()
-        res = self.url_open(f'{PREFIX}/auth/verify', json={'code': code}, method='POST')
+        res = self.url_open(f'{PREFIX}/auth/verify', json={'code': '424242'}, method='POST')
         self.assertEqual(res.status_code, 200, res.text)
         res, _body = self._get('/dashboard')
         self.assertEqual(res.status_code, 200)
         self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+        self.env['mgs.app.mail.code'].sudo().search([]).unlink()
 
         # Website login form: the app customer is sent to the code page,
         # the other company's portal user and staff are signed straight in
@@ -586,3 +611,84 @@ class TestCustomerAppApi(HttpCase):
             res = web_login(login, password)
             self.assertEqual(res.status_code, 303, login)
             self.assertNotIn('/web/login', res.headers.get('Location', ''), login)
+
+    def test_25_code_wait_expiry_single_use(self):
+        """App customers: a new code each time, 60 s between sends, valid 10 minutes, usable once."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('mgs_app.company_id', str(self.env.company.id))
+        ICP.set_param('mgs_app.customer_email_code', 'True')
+        Codes = self.env['mgs.app.mail.code'].sudo()
+        self._codes = iter(['111111', '222222', '333333', '444444'])
+
+        def verify(code):
+            res = self.url_open(f'{PREFIX}/auth/verify', json={'code': code}, method='POST')
+            return res, res.json()
+
+        def resend():
+            res = self.url_open(f'{PREFIX}/auth/resend', json={}, method='POST')
+            return res, res.json()
+
+        # Sign-in sends the first code; the email carries it and says 10 minutes
+        res, body = self._login('a@example.com', 'Customer-A-pass1')
+        self.assertEqual(body['data']['status'], 'code_required', body)
+        self.assertEqual(body['data']['resend_after'], 60)
+        self.assertEqual(body['data']['expires_in'], 600)
+        self.assertEqual(len(self.sent), 1)
+        text = self._mail_text(self.sent[0])
+        self.assertIn('111111', text)
+        self.assertIn('10 minutes', text)
+        self.assertEqual(self.sent[0].get('email_to'), 'a@example.com')
+
+        # Resend straight away: refused with the seconds to wait, nothing sent
+        res, body = resend()
+        self.assertEqual(res.status_code, 429, body)
+        self.assertEqual(body['error']['code'], 'resend_wait')
+        self.assertTrue(0 < body['error']['retry_after'] <= 60)
+        self.assertEqual(len(self.sent), 1)
+
+        # Signing in again within the minute: no new email, the first code still works
+        res, body = self._login('a@example.com', 'Customer-A-pass1')
+        self.assertEqual(body['data']['status'], 'code_required', body)
+        self.assertTrue(0 < body['data']['resend_after'] <= 60)
+        self.assertEqual(len(self.sent), 1)
+
+        # After the minute: a new code, and the old one stops working
+        Codes.search([]).write({'sent_at': fields.Datetime.now() - timedelta(seconds=61)})
+        res, body = resend()
+        self.assertEqual(res.status_code, 200, body)
+        self.assertEqual(body['data']['resend_after'], 60)
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn('222222', self._mail_text(self.sent[1]))
+        res, body = verify('111111')
+        self.assertEqual(res.status_code, 401, body)
+        self.assertEqual(body['error']['code'], 'invalid_code')
+
+        # Expired after 10 minutes
+        Codes.search([]).write({'expires_at': fields.Datetime.now() - timedelta(seconds=1)})
+        res, body = verify('222222')
+        self.assertEqual(res.status_code, 400, body)
+        self.assertEqual(body['error']['code'], 'code_expired')
+
+        # A fresh code works once
+        res, body = resend()
+        self.assertEqual(res.status_code, 200, body)
+        res, body = verify('333333')
+        self.assertEqual(res.status_code, 200, body)
+        self.assertFalse(Codes.search([]))
+        self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+        res, body = self._login('a@example.com', 'Customer-A-pass1')   # sends 444444
+        self.assertEqual(body['data']['status'], 'code_required', body)
+        res, body = verify('333333')
+        self.assertEqual(res.status_code, 401, body)
+        self.assertEqual(body['error']['code'], 'invalid_code')
+
+        # Odoo's limit of wrong codes still applies (5 per hour), then 429
+        codes = []
+        for _i in range(5):
+            res, body = verify('999999')
+            codes.append(res.status_code)
+        self.assertEqual(codes[-1], 429, body)
+        self.assertEqual(body['error']['code'], 'too_many_requests')
+
+        # Staff and other users keep Odoo's behaviour; nothing stored for them
+        self.assertFalse(Codes.search([('user_id', '!=', self.user_a.id)]))

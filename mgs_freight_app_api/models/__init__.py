@@ -3,6 +3,7 @@ from . import app_device
 from . import app_notification
 from . import app_announcement
 from . import app_branch
+from . import app_mail_code
 from . import res_users
 from . import freight
 from . import app_api

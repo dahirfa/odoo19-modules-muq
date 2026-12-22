@@ -14,6 +14,7 @@ from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationErro
 from odoo.http import content_disposition, request
 
 from ..models.app_api import AppInputError
+from ..models.res_users import AppCodeExpired, AppCodeLimit, AppCodeWait
 
 _logger = logging.getLogger(__name__)
 
@@ -23,19 +24,21 @@ RECEIPT_GONE = 'This receipt is no longer available.'
 
 
 class ApiError(Exception):
-    def __init__(self, status, code, message):
+    def __init__(self, status, code, message, extra=None):
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        self.extra = extra or {}
 
 
 def _ok(data=None, status=200):
     return request.make_json_response({'ok': True, 'data': data}, status=status)
 
 
-def _error(status, code, message):
-    return request.make_json_response({'ok': False, 'error': {'code': code, 'message': message}}, status=status)
+def _error(status, code, message, extra=None):
+    return request.make_json_response(
+        {'ok': False, 'error': {'code': code, 'message': message, **(extra or {})}}, status=status)
 
 
 def api_endpoint(func):
@@ -45,7 +48,7 @@ def api_endpoint(func):
         try:
             return func(self, *args, **kwargs)
         except ApiError as e:
-            return _error(e.status, e.code, e.message)
+            return _error(e.status, e.code, e.message, e.extra)
         except AccessDenied as e:
             request.env.cr.rollback()
             return _error(401, 'access_denied', str(e) or _('Access denied.'))
@@ -139,8 +142,8 @@ class CustomerAppController(http.Controller):
             raise ApiError(403, 'not_customer', _(NOT_CUSTOMER))
         method = user._mfa_type()
         if method == 'totp_mail':
-            self._send_code(user)
-            return _ok({'status': 'code_required', 'method': 'email', 'email': _mask_email(user.email)})
+            timing = self._send_code(user, at_login=True)
+            return _ok({'status': 'code_required', 'method': 'email', 'email': _mask_email(user.email), **timing})
         return _ok({'status': 'code_required', 'method': 'authenticator'})
 
     @http.route(f'{PREFIX}/auth/verify', methods=['POST'], **ROUTE)
@@ -160,6 +163,11 @@ class CustomerAppController(http.Controller):
         except AccessDenied as e:
             # keep the rate-limit log written by _check_credentials
             request.env.cr.commit()
+            if isinstance(e, AppCodeLimit):
+                raise ApiError(429, 'too_many_requests', str(e))
+            if isinstance(e, AppCodeExpired):
+                # 400, not 401: the app treats a 401 here as a signed-out session
+                raise ApiError(400, 'code_expired', str(e))
             raise ApiError(401, 'invalid_code', str(e) or _('Wrong or expired code.'))
         request.session.finalize(request.env)
         request.update_env(user=request.session.uid)
@@ -177,8 +185,8 @@ class CustomerAppController(http.Controller):
         user = request.env['res.users'].sudo().browse(pre_uid)
         if user._mfa_type() != 'totp_mail':
             raise ApiError(400, 'not_email_code', _('This account uses an authenticator app for its code, not email.'))
-        self._send_code(user)
-        return _ok({'status': 'code_sent', 'email': _mask_email(user.email)})
+        timing = self._send_code(user)
+        return _ok({'status': 'code_sent', 'email': _mask_email(user.email), **timing})
 
     @http.route(f'{PREFIX}/auth/logout', methods=['POST'], **ROUTE)
     @api_endpoint
@@ -221,14 +229,20 @@ class CustomerAppController(http.Controller):
         request.session.session_token = user.with_user(user)._compute_session_token(request.session.sid)
         return _ok({'status': 'password_changed'})
 
-    def _send_code(self, user):
+    def _send_code(self, user, at_login=False):
+        """Email a code. Returns resend_after / expires_in (seconds) for app customers."""
         try:
             with request.env.cr.savepoint():
                 user._send_totp_mail_code()
+        except AppCodeWait as e:
+            # At sign-in the code sent a moment ago still works: don't send another
+            if not at_login:
+                raise ApiError(429, 'resend_wait', str(e), {'retry_after': e.seconds})
         except AccessDenied as e:
             raise ApiError(429, 'too_many_requests', str(e))
         except UserError as e:
             raise ApiError(400, 'code_not_sent', str(e))
+        return user._app_code_timing()
 
     def _register_device(self, user, body, strict=True):
         """Save the phone's push token. During sign-in this is best-effort:

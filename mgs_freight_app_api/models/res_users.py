@@ -1,7 +1,30 @@
-from odoo import api, fields, models
+from datetime import timedelta
+
+import babel.dates
+
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessDenied
 from odoo.http import request
+from odoo.tools.misc import babel_locale_parse
+
+from .app_mail_code import CODE_TTL
 
 EMAIL_CODE_PARAM = 'mgs_app.customer_email_code'
+
+
+class AppCodeWait(AccessDenied):
+    """A code was sent less than a minute ago."""
+    def __init__(self, message, seconds):
+        super().__init__(message)
+        self.seconds = seconds
+
+
+class AppCodeExpired(AccessDenied):
+    """No valid code: it expired or was already used."""
+
+
+class AppCodeLimit(AccessDenied):
+    """Too many wrong codes (Odoo's limit)."""
 
 
 class ResUsers(models.Model):
@@ -42,6 +65,51 @@ class ResUsers(models.Model):
             return True
         return bool(self.env['freight.receipts'].sudo().search_count([
             ('company_id', '=', company.id), ('customer_id', 'child_of', commercial.id)], limit=1))
+
+    # ------------------------------------------------------------------
+    # Their code: new each time, 10 minutes, once, 60 s between sends
+    # ------------------------------------------------------------------
+    def _send_totp_mail_code(self):
+        self.ensure_one()
+        if not self._app_email_code_required():
+            return super()._send_totp_mail_code()
+        Codes = self.env['mgs.app.mail.code'].sudo()
+        wait = Codes._seconds_until_resend(self)
+        if wait:
+            raise AppCodeWait(_("A code was sent less than a minute ago. Use that code, or ask for a new one "
+                                "in %s seconds.", wait), wait)
+        # Saved before sending: callers use a savepoint, so a failed send keeps the previous code
+        code = Codes._issue(self)
+        return super(ResUsers, self.with_context(mgs_app_mail_code=code))._send_totp_mail_code()
+
+    def _get_totp_mail_code(self):
+        code = self.env.context.get('mgs_app_mail_code')
+        if code and self._app_email_code_required():
+            lang = babel_locale_parse(self.env.context.get('lang') or self.lang)
+            return code, babel.dates.format_timedelta(timedelta(seconds=CODE_TTL), locale=lang)
+        return super()._get_totp_mail_code()
+
+    def _check_credentials(self, credentials, env):
+        if credentials.get('type') != 'totp_mail' or not self._app_email_code_required():
+            return super()._check_credentials(credentials, env)
+        try:
+            self._totp_rate_limit('code_check')
+        except AccessDenied as e:
+            raise AppCodeLimit(str(e))
+        status = self.env['mgs.app.mail.code'].sudo()._consume(self.sudo(), credentials.get('token'))
+        if status == 'expired':
+            raise AppCodeExpired(_("This code has expired or was already used. Ask for a new code."))
+        if status != 'ok':
+            raise AccessDenied(_("That code is not correct. Please check the latest email and try again."))
+        self._totp_rate_limit_purge('code_check')
+        self._totp_rate_limit_purge('send_email')
+        return {'uid': self.env.user.id, 'auth_method': 'totp_mail', 'mfa': 'default'}
+
+    def _app_code_timing(self):
+        self.ensure_one()
+        if not self._app_email_code_required():
+            return {}
+        return self.env['mgs.app.mail.code'].sudo()._timing(self)
 
     def _notify_security_new_connection(self, auth_info):
         # The app's sign-in already emails a code; skip the extra "new device" email there.

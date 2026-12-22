@@ -6,3 +6,4 @@ access_mgs_app_branch_manager,mgs.app.branch manager,model_mgs_app_branch,group_
 access_mgs_app_notification_user,mgs.app.notification user,model_mgs_app_notification,group_app_user,1,0,0,0
 access_mgs_app_notification_manager,mgs.app.notification manager,model_mgs_app_notification,group_app_manager,1,1,1,1
 access_mgs_app_device_manager,mgs.app.device manager,model_mgs_app_device,group_app_manager,1,1,0,0
+access_mgs_app_mail_code_none,mgs.app.mail.code (no direct access),model_mgs_app_mail_code,base.group_system,0,0,0,0

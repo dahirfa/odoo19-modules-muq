@@ -1,6 +1,6 @@
 {
     'name': 'MGS Freight Customer App API',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Industries',
     'summary': 'REST API for the Maanshiil customer mobile app (read-only freight, statement and notifications)',
     'description': """

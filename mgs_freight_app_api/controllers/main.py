@@ -308,8 +308,11 @@ class CustomerAppController(http.Controller):
     @http.route(f'{PREFIX}/deliveries/<int:delivery_id>', methods=['GET'], **ROUTE)
     @api_endpoint
     def delivery(self, delivery_id, **kw):
-        data = _api().delivery_detail(_customer(), delivery_id)
+        customer = _customer()
+        data = _api().delivery_detail(customer, delivery_id)
         if data is None:
+            if _api().delivery_being_updated(customer, delivery_id):
+                raise ApiError(404, 'being_updated', _('This delivery is being updated by Maanshiil. Please check again soon.'))
             raise ApiError(404, 'not_found', _('This delivery is no longer available.'))
         return _ok(data)
 

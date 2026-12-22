@@ -1,4 +1,5 @@
 import json
+import re
 
 from odoo import fields
 from odoo.tests import HttpCase, tagged
@@ -147,19 +148,28 @@ class TestCustomerAppApi(HttpCase):
         self.assertEqual(body['data']['phone'], '+252610000000')
         self.assertEqual(self.user_a.partner_id.name, 'Ali A')  # name is not editable
 
+    def _line(self, ctn, **extra):
+        return (0, 0, dict({'product_id': self.product.id, 'ctn': ctn, 'pcs': 2,
+                            'length': 10, 'width': 10, 'height': 10, 'weight_kg': 1}, **extra))
+
     def test_09_notification_on_receipt_and_read(self):
-        self.env['freight.receipts'].create({'name': 'REC/A/2', 'customer_id': self.cust_a.id})
+        self.env['freight.receipt.line'].search([]).write({'app_notify_pending': False})
+        self.env['freight.receipts'].create({'name': 'REC/A/2', 'customer_id': self.cust_a.id,
+                                             'freight_receipt_ids': [self._line(3)]})
+        self.env['mgs.app.notification']._cron_notify_received_goods(quiet_minutes=0)
         self._login('a@example.com', 'Customer-A-pass1')
         _res, body = self._get('/notifications')
-        titles = [n['title'] for n in body['data']['items']]
-        self.assertIn('New receipt REC/A/2', titles)
+        received = [n for n in body['data']['items'] if n['title'] == 'Goods received']
+        self.assertEqual(len(received), 1)
+        self.assertIn('REC/A/2', received[0]['body'])
+        self.assertEqual(received[0]['target']['type'], 'receipt')
         self.assertGreaterEqual(body['data']['unread'], 1)
         res = self.url_open(f'{PREFIX}/notifications/read', json={'all': True}, method='POST')
         self.assertEqual(res.json()['data']['unread'], 0)
         # customer B never sees A's notifications
         self._login('b@example.com', 'Customer-B-pass1')
         _res, body = self._get('/notifications')
-        self.assertNotIn('New receipt REC/A/2', [n['title'] for n in body['data']['items']])
+        self.assertFalse([n for n in body['data']['items'] if 'REC/A/2' in (n['body'] or '')])
 
     def test_10_statement_matches_invoices(self):
         currency = self.env.company.currency_id
@@ -424,3 +434,155 @@ class TestCustomerAppApi(HttpCase):
         self.assertEqual(res.json()['error']['message'], 'There are no changes to save.')
         res, body = self._get('/receipts', offset='abc')
         self.assertEqual(res.status_code, 200)  # bad paging falls back to the first page
+
+    # 19.0.1.3.0 -------------------------------------------------------
+    def test_22_goods_received_once_per_receipt(self):
+        """Items added to an existing receipt notify once per data-entry session."""
+        Notification = self.env['mgs.app.notification']
+        self.env['freight.receipt.line'].search([]).write({'app_notify_pending': False})
+        received = lambda user: Notification.search([('user_id', '=', user.id), ('title', '=', 'Goods received')])
+
+        self.rec_a.write({'freight_receipt_ids': [self._line(4), self._line(6)]})
+        Notification._cron_notify_received_goods(quiet_minutes=10)
+        self.assertFalse(received(self.user_a), 'waits while staff may still be adding items')
+
+        Notification._cron_notify_received_goods(quiet_minutes=0)
+        notes = received(self.user_a)
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes.body.startswith('2 items (10 cartons) received on'), notes.body)
+        self.assertIn('REC/A/1', notes.body)
+        self.assertEqual((notes.res_model, notes.res_id), ('freight.receipts', self.rec_a.id))
+        self.assertFalse(received(self.user_b))
+
+        Notification._cron_notify_received_goods(quiet_minutes=0)
+        self.assertEqual(len(received(self.user_a)), 1, 'never sent twice')
+
+        # a receipt in another company of the database never notifies app customers
+        other = self.env['res.company'].create({'name': 'Tusmo Clearance (test)'})
+        self.env['freight.receipts'].create({'name': 'REC/OTHER/1', 'company_id': other.id,
+                                             'customer_id': self.cust_a.id, 'freight_receipt_ids': [self._line(9)]})
+        Notification._cron_notify_received_goods(quiet_minutes=0)
+        self.assertEqual(len(received(self.user_a)), 1)
+
+    def test_23_delivery_reset_and_reconfirm(self):
+        """Reset to draft and confirmed again: no duplicates; real changes say "Delivery updated"."""
+        Notification = self.env['mgs.app.notification']
+
+        def titles(user, delivery):
+            return sorted(Notification.search([
+                ('user_id', '=', user.id), ('res_model', '=', 'freight.delivery'),
+                ('res_id', '=', delivery.id)]).mapped('title'))
+
+        self.assertEqual(titles(self.user_a, self.shared), ['Delivery confirmed'])
+        # like a delivery confirmed before 19.0.1.3.0: no snapshot, only past notifications
+        self.shared.with_context(mgs_app_no_notify=True).write({'app_snapshot': False})
+        self.shared.reset_to_draft()
+
+        self._login('a@example.com', 'Customer-A-pass1')
+        res, body = self._get(f'/deliveries/{self.shared.id}')
+        self.assertEqual((res.status_code, body['error']['code']), (404, 'being_updated'))
+        self.assertEqual(body['error']['message'],
+                         'This delivery is being updated by Maanshiil. Please check again soon.')
+        res, body = self._get(f'/deliveries/{self.draft.id}')  # never confirmed
+        self.assertEqual(body['error']['code'], 'not_found')
+
+        self.shared.action_confirm()
+        self.assertEqual(titles(self.user_a, self.shared), ['Delivery confirmed'])
+        self.assertEqual(titles(self.user_b, self.shared), ['Delivery confirmed'])
+
+        new_date = fields.Date.add(fields.Date.today(), days=20)
+        self.shared.write({'expected_date': new_date})
+        self.assertEqual(titles(self.user_a, self.shared), ['Delivery confirmed', 'Delivery updated'])
+        update = Notification.search([('user_id', '=', self.user_a.id), ('title', '=', 'Delivery updated')])
+        self.assertIn(new_date.strftime('%d %b %Y'), update.body)
+
+        # a customer added before reconfirming gets "confirmed"; the others hear nothing
+        self.draft.action_confirm()
+        self.assertEqual(titles(self.user_a, self.draft), ['Delivery confirmed'])
+        self.draft.reset_to_draft()
+        self.draft.write({'delivery_ids': [(0, 0, {
+            'receipt_id': self.rec_b.id,
+            'product_ids': [(0, 0, {'product_id': self.product.id, 'ctn': 1, 'cbm': 0.1, 'select': True})],
+        })]})
+        self.draft.action_confirm()
+        self.assertEqual(titles(self.user_a, self.draft), ['Delivery confirmed'])
+        self.assertEqual(titles(self.user_b, self.draft), ['Delivery confirmed'])
+
+    def test_24_email_code_for_app_customers_only(self):
+        """The switch asks the app company's customers for an email code; staff and
+        other companies' portal users are unchanged, and Odoo's own policy stays off."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('mgs_app.company_id', str(self.env.company.id))
+        portal = self.env.ref('base.group_portal')
+        staff = self.env['res.users'].create({
+            'name': 'Staff', 'login': 'staff@example.com', 'email': 'staff@example.com',
+            'password': 'Staff-pass-123', 'group_ids': [(6, 0, [self.env.ref('base.group_user').id])],
+        })
+        other_co = self.env['res.company'].create({'name': 'Other Company'})
+        other_partner = self.env['res.partner'].create({'name': 'Other Co Customer', 'is_company': True,
+                                                        'company_id': other_co.id})
+        outsider = self.env['res.users'].create({
+            'name': 'Outsider', 'login': 'o@example.com', 'email': 'o@example.com',
+            'password': 'Outsider-pass1', 'group_ids': [(6, 0, [portal.id])],
+            'company_id': other_co.id, 'company_ids': [(6, 0, [other_co.id])],
+        })
+        outsider.partner_id.parent_id = other_partner
+        # A customer of the app company with no receipts yet: their contact belongs to it
+        new_cust = self.env['res.partner'].create({'name': 'New Customer', 'is_company': True,
+                                                   'company_id': self.env.company.id})
+        newcomer = self.env['res.users'].create({
+            'name': 'Newcomer', 'login': 'n@example.com', 'email': 'n@example.com',
+            'password': 'Newcomer-pass1', 'group_ids': [(6, 0, [portal.id])],
+        })
+        newcomer.partner_id.parent_id = new_cust
+
+        # Switch off (default): nobody gets a code
+        self.assertFalse(ICP.get_param('auth_totp.policy'))
+        for user in (self.user_a, newcomer, outsider, staff):
+            self.assertIsNone(user._mfa_type(), user.login)
+        res, body = self._login('a@example.com', 'Customer-A-pass1')
+        self.assertEqual(body['data']['status'], 'authenticated', body)
+        self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+
+        # Switch on
+        ICP.set_param('mgs_app.customer_email_code', 'True')
+        self.assertEqual(self.user_a._mfa_type(), 'totp_mail')     # has receipts
+        self.assertEqual(self.user_b._mfa_type(), 'totp_mail')
+        self.assertEqual(newcomer._mfa_type(), 'totp_mail')        # contact of the app company
+        self.assertIsNone(outsider._mfa_type())                    # other company's portal user
+        self.assertIsNone(staff._mfa_type())                       # staff unchanged
+        self.assertEqual(self.user_a._mfa_url(), '/web/login/totp')  # website asks too (one account)
+
+        # Full app flow: code email sent, no extra "new device" email, wrong code refused, right code works
+        Mail = self.env['mail.mail'].sudo()
+        before = Mail.search([]).ids
+        res, body = self._login('a@example.com', 'Customer-A-pass1')
+        self.assertEqual(body['data']['status'], 'code_required', body)
+        self.assertEqual(body['data']['method'], 'email')
+        res, _body = self._get('/dashboard')
+        self.assertEqual(res.status_code, 401)
+        new_mails = Mail.search([('id', 'not in', before)])
+        self.assertFalse(new_mails.filtered(lambda m: 'New Connection' in (m.subject or '')))
+        res = self.url_open(f'{PREFIX}/auth/verify', json={'code': '000000'}, method='POST')
+        self.assertEqual(res.status_code, 401, res.text)
+        code, _exp = self.user_a.sudo()._get_totp_mail_code()
+        res = self.url_open(f'{PREFIX}/auth/verify', json={'code': code}, method='POST')
+        self.assertEqual(res.status_code, 200, res.text)
+        res, _body = self._get('/dashboard')
+        self.assertEqual(res.status_code, 200)
+        self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+
+        # Website login form: the app customer is sent to the code page,
+        # the other company's portal user and staff are signed straight in
+        def web_login(login, password):
+            self.url_open('/web/session/logout')
+            page = self.url_open('/web/login').text
+            csrf = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+            return self.url_open('/web/login', data={'login': login, 'password': password, 'csrf_token': csrf},
+                                 allow_redirects=False)
+        res = web_login('a@example.com', 'Customer-A-pass1')
+        self.assertIn('/web/login/totp', res.headers.get('Location', ''))
+        for login, password in (('o@example.com', 'Outsider-pass1'), ('staff@example.com', 'Staff-pass-123')):
+            res = web_login(login, password)
+            self.assertEqual(res.status_code, 303, login)
+            self.assertNotIn('/web/login', res.headers.get('Location', ''), login)

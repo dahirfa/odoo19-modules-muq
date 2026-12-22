@@ -483,6 +483,22 @@ class MgsAppApi(models.AbstractModel):
         }
 
     @api.model
+    def delivery_being_updated(self, user, delivery_id):
+        """True when a delivery the customer was told about is back in draft for changes."""
+        partner_ids = self._customer_partner_ids(user)
+        delivery = self.env['freight.delivery'].sudo().search([
+            ('id', '=', delivery_id),
+            ('company_id', '=', self._app_company().id),
+            ('state', '=', 'draft'),
+            ('delivery_ids.receipt_id.customer_id', 'in', partner_ids),
+        ], limit=1)
+        if not delivery:
+            return False
+        # Confirmed before: it has a snapshot, or (older deliveries) notifications were sent for it
+        return bool(delivery.app_snapshot) or bool(self.env['mgs.app.notification'].sudo().search_count([
+            ('res_model', '=', 'freight.delivery'), ('res_id', '=', delivery.id)], limit=1))
+
+    @api.model
     def delivery_detail(self, user, delivery_id):
         partner_ids = self._customer_partner_ids(user)
         delivery = self.env['freight.delivery'].sudo().search(

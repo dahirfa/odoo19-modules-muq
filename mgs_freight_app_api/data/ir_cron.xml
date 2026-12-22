@@ -9,4 +9,13 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
+    <record id="cron_notify_received_goods" model="ir.cron">
+        <field name="name">Customer App: notify customers of goods received</field>
+        <field name="model_id" ref="model_mgs_app_notification"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_notify_received_goods()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

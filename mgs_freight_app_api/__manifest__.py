@@ -1,6 +1,6 @@
 {
     'name': 'MGS Freight Customer App API',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.4.0',
     'category': 'Industries',
     'summary': 'REST API for the Maanshiil customer mobile app (read-only freight, statement and notifications)',
     'description': """
@@ -36,6 +36,7 @@ Backend for the customer mobile app.
         'views/app_notification_views.xml',
         'views/app_device_views.xml',
         'views/menus.xml',
+        'views/res_config_settings_views.xml',
     ],
     'license': 'OPL-1',
     'installable': True,

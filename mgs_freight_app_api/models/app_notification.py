@@ -1,6 +1,7 @@
 import logging
+from datetime import timedelta
 
-from odoo import api, fields, models, SUPERUSER_ID
+from odoo import api, fields, models, modules, SUPERUSER_ID, _
 
 from . import fcm
 
@@ -116,6 +117,49 @@ class MgsAppNotification(models.Model):
                         env['mgs.app.device'].search([('token', 'in', invalid)]).write({'active': False})
             except Exception:
                 _logger.exception('FCM: could not update push state on %s', dbname)
+
+    # ------------------------------------------------------------------
+    # Goods received on a receipt (sent by cron)
+    # ------------------------------------------------------------------
+    @api.model
+    def _cron_notify_received_goods(self, quiet_minutes=10):
+        """One "Goods received" message per receipt for the items staff added.
+
+        A receipt is a customer's running record: staff add items to it over weeks.
+        Items wait until nothing has been added to that receipt for `quiet_minutes`,
+        so a data-entry session becomes one message instead of one per save.
+        Items moved between customers (transfer wizard) are not new and send nothing.
+        """
+        Line = self.env['freight.receipt.line'].sudo()
+        company = self.env['mgs.app.api']._app_company()
+        cutoff = fields.Datetime.now() - timedelta(minutes=quiet_minutes)
+        groups = Line._read_group([('app_notify_pending', '=', True)], ['receipt_id'], ['create_date:max'])
+        for receipt, last_added in groups:
+            if receipt and last_added and last_added > cutoff:
+                continue  # staff may still be adding items
+            lines = Line.search([('app_notify_pending', '=', True), ('receipt_id', '=', receipt.id)])
+            if receipt and receipt.company_id == company and receipt.customer_id:
+                self._notify_customers(
+                    receipt.customer_id, 'receipt', _('Goods received'),
+                    self._received_goods_text(receipt, lines), 'freight.receipts', receipt.id)
+            lines.write({'app_notify_pending': False})
+            if not modules.module.current_test:
+                self.env.cr.commit()  # one receipt at a time: a later failure never re-sends these
+
+    @api.model
+    def _received_goods_text(self, receipt, lines):
+        count = len(lines)
+        ctn = sum(lines.mapped('ctn'))
+        dates = sorted(d for d in lines.mapped('receiver_date') if d)
+        items = _('1 item') if count == 1 else _('%s items', count)
+        cartons = _('%s cartons', ('%d' % ctn) if float(ctn).is_integer() else ('%.2f' % ctn))
+        reference = receipt.name or str(receipt.id)
+        if not dates:
+            return _('%(items)s (%(cartons)s) added to receipt %(ref)s.', items=items, cartons=cartons, ref=reference)
+        first, last = dates[0].strftime('%d %b %Y'), dates[-1].strftime('%d %b %Y')
+        when = first if first == last else _('%(first)s to %(last)s', first=first, last=last)
+        return _('%(items)s (%(cartons)s) received on %(when)s, receipt %(ref)s.',
+                 items=items, cartons=cartons, when=when, ref=reference)
 
     # ------------------------------------------------------------------
     # API helpers

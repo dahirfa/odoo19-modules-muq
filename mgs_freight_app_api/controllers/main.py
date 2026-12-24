@@ -238,11 +238,12 @@ class CustomerAppController(http.Controller):
             # At sign-in the code sent a moment ago still works: don't send another
             if not at_login:
                 raise ApiError(429, 'resend_wait', str(e), {'retry_after': e.seconds})
+            return user._app_code_timing()
         except AccessDenied as e:
             raise ApiError(429, 'too_many_requests', str(e))
         except UserError as e:
             raise ApiError(400, 'code_not_sent', str(e))
-        return user._app_code_timing()
+        return user._app_code_timing(fresh=True)
 
     def _register_device(self, user, body, strict=True):
         """Save the phone's push token. During sign-in this is best-effort:

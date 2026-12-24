@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_app_access_list" model="ir.ui.view">
+        <field name="name">res.partner.list.app_access</field>
+        <field name="model">res.partner</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list string="App Access" editable="bottom" create="false" delete="false">
+                <header>
+                    <button name="action_app_grant_access" type="object" string="Give app access" class="btn-primary"
+                            groups="mgs_freight_app_api.group_app_manager"/>
+                    <button name="action_app_resend_invitation" type="object" string="Resend invitation"
+                            groups="mgs_freight_app_api.group_app_manager"/>
+                    <button name="action_app_revoke_access" type="object" string="Remove app access"
+                            groups="mgs_freight_app_api.group_app_manager"
+                            confirm="Remove app access for the selected customers? They are signed out and can no longer use the app."/>
+                </header>
+                <field name="name" readonly="1"/>
+                <field name="email" placeholder="Add an email to give access"/>
+                <field name="phone" readonly="1" optional="show"/>
+                <field name="app_access_state" widget="badge"
+                       decoration-muted="app_access_state == 'none'"
+                       decoration-warning="app_access_state == 'invited'"
+                       decoration-success="app_access_state == 'active'"/>
+                <field name="app_last_signin" optional="show"/>
+                <field name="app_device_count" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_partner_app_access_search" model="ir.ui.view">
+        <field name="name">res.partner.search.app_access</field>
+        <field name="model">res.partner</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <search string="App Access">
+                <field name="name"/>
+                <field name="email"/>
+                <field name="phone"/>
+                <filter name="filter_no_access" string="No access yet" domain="[('app_access_state', '=', 'none')]"/>
+                <filter name="filter_invited" string="Invited, not signed in" domain="[('app_access_state', '=', 'invited')]"/>
+                <filter name="filter_active" string="Signed in" domain="[('app_access_state', '=', 'active')]"/>
+                <separator/>
+                <filter name="filter_no_email" string="No email" domain="[('email', '=', False)]"/>
+                <filter name="filter_has_email" string="Has email" domain="[('email', '!=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_app_access" model="ir.actions.server">
+        <field name="name">App Access</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="group_ids" eval="[(4, ref('mgs_freight_app_api.group_app_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_app_access()</field>
+    </record>
+</odoo>

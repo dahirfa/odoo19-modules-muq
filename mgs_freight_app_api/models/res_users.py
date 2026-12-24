@@ -7,9 +7,10 @@ from odoo.exceptions import AccessDenied
 from odoo.http import request
 from odoo.tools.misc import babel_locale_parse
 
-from .app_mail_code import CODE_TTL
+from .app_mail_code import CODE_TTL, RESEND_WAIT
 
 EMAIL_CODE_PARAM = 'mgs_app.customer_email_code'
+REVIEW_USER_PARAM = 'mgs_app.review_user_id'
 
 
 class AppCodeWait(AccessDenied):
@@ -51,7 +52,11 @@ class ResUsers(models.Model):
         self.ensure_one()
         # Runs during sign-in, before anyone is signed in: read with sudo
         user = self.sudo()
-        if not user.share or not user.env['ir.config_parameter'].get_param(EMAIL_CODE_PARAM):
+        ICP = user.env['ir.config_parameter']
+        if not user.share or not ICP.get_param(EMAIL_CODE_PARAM):
+            return False
+        # The account given to Apple and Google reviewers signs in without the code
+        if str(user.id) == (ICP.get_param(REVIEW_USER_PARAM) or ''):
             return False
         return user._is_app_company_customer()
 
@@ -105,10 +110,14 @@ class ResUsers(models.Model):
         self._totp_rate_limit_purge('send_email')
         return {'uid': self.env.user.id, 'auth_method': 'totp_mail', 'mfa': 'default'}
 
-    def _app_code_timing(self):
+    def _app_code_timing(self, fresh=False):
+        """Seconds until a new code may be sent, and until the code expires.
+        fresh: a code was sent just now (full times, not rounded down by stored seconds)."""
         self.ensure_one()
         if not self._app_email_code_required():
             return {}
+        if fresh:
+            return {'resend_after': RESEND_WAIT, 'expires_in': CODE_TTL}
         return self.env['mgs.app.mail.code'].sudo()._timing(self)
 
     def _notify_security_new_connection(self, auth_info):

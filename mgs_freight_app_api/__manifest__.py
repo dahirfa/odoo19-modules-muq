@@ -1,6 +1,6 @@
 {
     'name': 'MGS Freight Customer App API',
-    'version': '19.0.1.5.0',
+    'version': '19.0.1.6.0',
     'category': 'Industries',
     'summary': 'REST API for the Maanshiil customer mobile app (read-only freight, statement and notifications)',
     'description': """
@@ -31,10 +31,12 @@ Backend for the customer mobile app.
         'security/ir.model.access.csv',
         'data/ir_config_parameter.xml',
         'data/ir_cron.xml',
+        'data/mail_template_app_invitation.xml',
         'views/app_announcement_views.xml',
         'views/app_branch_views.xml',
         'views/app_notification_views.xml',
         'views/app_device_views.xml',
+        'views/app_access_views.xml',
         'views/menus.xml',
         'views/res_config_settings_views.xml',
     ],

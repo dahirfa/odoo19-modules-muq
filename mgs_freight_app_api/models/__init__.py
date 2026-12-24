@@ -8,3 +8,4 @@ from . import res_users
 from . import freight
 from . import app_api
 from . import res_config_settings
+from . import app_access

@@ -3,6 +3,8 @@ import re
 from datetime import timedelta
 from unittest.mock import patch
 
+from odoo.exceptions import UserError
+
 from odoo import fields
 from odoo.tests import HttpCase, tagged
 
@@ -692,3 +694,121 @@ class TestCustomerAppApi(HttpCase):
 
         # Staff and other users keep Odoo's behaviour; nothing stored for them
         self.assertFalse(Codes.search([('user_id', '!=', self.user_a.id)]))
+
+    def test_26_app_access_screen(self):
+        """App Access: only the app company's customers, give access on the existing contact with the
+        Maanshiil invitation, skip customers without an email, resend, remove; the new account sees only its data."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('mgs_app.company_id', str(self.env.company.id))
+        ICP.set_param('mgs_app.store_url_android', 'https://play.google.com/store/apps/details?id=com.maanshiil.customer')
+        Partner = self.env['res.partner']
+        new_cust = Partner.create({'name': 'New Customer Co', 'is_company': True, 'email': 'orders@newcust.example'})
+        no_email = Partner.create({'name': 'No Email Co', 'is_company': True})
+        taken = Partner.create({'name': 'Taken Email Co', 'is_company': True, 'email': 'a@example.com'})
+        other_co = self.env['res.company'].create({'name': 'Other Company'})
+        outsider = Partner.create({'name': 'Other Company Customer', 'is_company': True,
+                                   'email': 'x@other.example', 'company_id': other_co.id})
+        for cust in (new_cust, no_email, taken):
+            self.env['freight.receipts'].create({'name': 'REC/' + cust.name, 'customer_id': cust.id})
+
+        # The screen lists the app company's customers only
+        action = Partner.action_open_app_access()
+        listed = Partner.search(action['domain'])
+        self.assertTrue({self.cust_a, self.cust_b, new_cust, no_email, taken} <= set(listed))
+        self.assertNotIn(outsider, listed)
+        self.assertNotIn(self.vendor, listed)
+
+        # Access states and filters
+        self.assertEqual(self.cust_a.app_access_state, 'invited')       # portal user, never signed in
+        self.assertEqual(new_cust.app_access_state, 'none')
+        none_ids = Partner.search(action['domain'] + [('app_access_state', '=', 'none')]).ids
+        self.assertIn(new_cust.id, none_ids)
+        self.assertNotIn(self.cust_a.id, none_ids)
+        self.assertIn(self.cust_a.id, Partner.search(action['domain'] + [('app_access_state', '!=', 'none')]).ids)
+
+        # Only Customer App administrators, and only app customers
+        clerk = self.env['res.users'].create({
+            'name': 'Clerk', 'login': 'clerk@example.com', 'password': 'Clerk-pass-123',
+            'group_ids': [(6, 0, [self.env.ref('mgs_freight_app_api.group_app_user').id])]})
+        with self.assertRaises(UserError):
+            new_cust.with_user(clerk).action_app_grant_access()
+        with self.assertRaises(UserError):
+            outsider.action_app_grant_access()
+
+        # Give access: one account, the invitation, the others skipped with a reason
+        self.sent.clear()
+        result = (new_cust | no_email | taken).action_app_grant_access()
+        message = result['params']['message']
+        self.assertIn('New Customer Co', message)
+        self.assertIn('No Email Co (no valid email)', message)
+        self.assertIn('Taken Email Co', message)
+        user = self.env['res.users'].search([('login', '=', 'orders@newcust.example')])
+        self.assertTrue(user and user.share)
+        self.assertEqual(user.partner_id, new_cust)                     # the existing contact, no copy
+        self.assertEqual(user.company_id, self.env.company)
+        self.assertTrue(user.has_group('base.group_portal'))
+        self.assertFalse(self.env['res.users'].search([('partner_id', 'in', (no_email | taken).ids)]))
+        invitations = [m for m in self.sent if 'app account' in (m.get('subject') or '')]
+        self.assertEqual(len(invitations), 1)
+        body = self._mail_text(invitations[0])
+        self.assertIn('Set your password', body)
+        self.assertIn('play.google.com', body)
+        self.assertNotIn('App Store', body)                             # no iOS link set yet
+        self.assertIn('orders@newcust.example', body)
+        recipients = invitations[0].get('recipient_ids') or []
+        to_ids = {c[1] if len(c) == 2 else None for c in recipients} | {i for c in recipients if len(c) == 3 for i in c[2]}
+        self.assertTrue(new_cust.id in to_ids or 'orders@newcust.example' in (invitations[0].get('email_to') or ''),
+                        invitations[0])
+        new_cust.invalidate_recordset()
+        self.assertEqual(new_cust.app_access_state, 'invited')
+
+        # Giving access twice changes nothing
+        result = new_cust.action_app_grant_access()
+        self.assertIn('already has access', result['params']['message'])
+
+        # Resend while invited
+        self.sent.clear()
+        new_cust.action_app_resend_invitation()
+        self.assertEqual(len([m for m in self.sent if 'app account' in (m.get('subject') or '')]), 1)
+
+        # The new account signs in and sees only its own data
+        user.password = 'New-Cust-pass-1'
+        res, body = self._login('orders@newcust.example', 'New-Cust-pass-1')
+        self.assertEqual(body['data']['status'], 'authenticated', body)
+        res, body = self._get('/receipts')
+        refs = [r['reference'] for r in body['data']['items']]
+        self.assertEqual(refs, ['REC/New Customer Co'])
+        res, body = self._get(f'/receipts/{self.rec_a.id}')
+        self.assertEqual(res.status_code, 404)
+        self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+        new_cust.invalidate_recordset()
+        self.assertEqual(new_cust.app_access_state, 'active')
+        self.assertTrue(new_cust.app_last_signin)
+
+        # Remove access: account archived, cannot sign in; can be given again later
+        new_cust.action_app_revoke_access()
+        self.assertFalse(user.active)
+        new_cust.invalidate_recordset()
+        self.assertEqual(new_cust.app_access_state, 'none')
+        res, body = self._login('orders@newcust.example', 'New-Cust-pass-1')
+        self.assertEqual(res.status_code, 401, body)
+        new_cust.action_app_grant_access()
+        self.assertTrue(user.active)
+
+    def test_27_store_review_account(self):
+        """The store review account signs in without the email code; other customers still get it."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('mgs_app.company_id', str(self.env.company.id))
+        ICP.set_param('mgs_app.customer_email_code', 'True')
+        self.assertEqual(self.user_a._mfa_type(), 'totp_mail')
+        settings = self.env['res.config.settings'].create({'mgs_app_review_user_id': self.user_a.id})
+        settings.execute()
+        self.assertEqual(ICP.get_param('mgs_app.review_user_id'), str(self.user_a.id))
+        self.assertIsNone(self.user_a._mfa_type())
+        self.assertEqual(self.user_b._mfa_type(), 'totp_mail')
+        res, body = self._login('a@example.com', 'Customer-A-pass1')
+        self.assertEqual(body['data']['status'], 'authenticated', body)
+        self.url_open(f'{PREFIX}/auth/logout', json={}, method='POST')
+        self._codes = iter(['555555'])
+        res, body = self._login('b@example.com', 'Customer-B-pass1')
+        self.assertEqual(body['data']['status'], 'code_required', body)

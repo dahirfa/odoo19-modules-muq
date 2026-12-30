@@ -812,3 +812,51 @@ class TestCustomerAppApi(HttpCase):
         self._codes = iter(['555555'])
         res, body = self._login('b@example.com', 'Customer-B-pass1')
         self.assertEqual(body['data']['status'], 'code_required', body)
+
+    def test_28_app_access_hand_created_customers(self):
+        """A customer created by hand in the app company appears in App Access straight away
+        (no receipt, sale or invoice needed); vendors, staff, sub-contacts and other companies do not."""
+        ICP = self.env['ir.config_parameter'].sudo()
+        company = self.env.company
+        ICP.set_param('mgs_app.company_id', str(company.id))
+        Partner = self.env['res.partner']
+        person = Partner.create({'name': 'Walk-in Person', 'email': 'walkin@example.com', 'company_id': company.id})
+        firm = Partner.create({'name': 'Hand Made Co', 'is_company': True, 'company_id': company.id})
+        self.assertEqual((person | firm).mapped('customer_rank'), [0, 0])
+        vendor = Partner.create({'name': 'Pure Vendor', 'is_company': True, 'company_id': company.id,
+                                 'supplier_rank': 1})
+        both = Partner.create({'name': 'Vendor And Customer', 'is_company': True, 'company_id': company.id,
+                               'supplier_rank': 1, 'customer_rank': 1})
+        child = Partner.create({'name': 'Firm Employee', 'parent_id': firm.id, 'company_id': company.id})
+        staff = self.env['res.users'].create({
+            'name': 'Staff Member', 'login': 'staff28@example.com', 'password': 'Staff-pass-1234',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+        staff.partner_id.company_id = company
+        no_company = Partner.create({'name': 'Shared Contact', 'is_company': True, 'company_id': False})
+        other_co = self.env['res.company'].create({'name': 'Other Company 28'})
+        outsider = Partner.create({'name': 'Other Co Contact', 'is_company': True, 'company_id': other_co.id})
+
+        ids = set(Partner._app_customer_ids())
+        for p in (person, firm, both, self.cust_a, self.cust_b):
+            self.assertIn(p.id, ids, p.name)
+        for p in (vendor, child, staff.partner_id, no_company, outsider, company.partner_id, other_co.partner_id):
+            self.assertNotIn(p.id, ids, p.name)
+
+        # The hand-made person can be given access right away
+        result = person.action_app_grant_access()
+        self.assertIn('Walk-in Person', result['params']['message'])
+        user = self.env['res.users'].search([('login', '=', 'walkin@example.com')])
+        self.assertTrue(user.share)
+        self.assertEqual(user.partner_id, person)
+        # ... and still sees nothing of other customers
+        user.password = 'Walk-in-pass-1'
+        res, body = self._login('walkin@example.com', 'Walk-in-pass-1')
+        self.assertEqual(body['data']['status'], 'authenticated', body)
+        res, body = self._get('/receipts')
+        self.assertEqual(body['data']['items'], [])
+        res, body = self._get(f'/receipts/{self.rec_a.id}')
+        self.assertEqual(res.status_code, 404)
+        # Staff cannot be given app access through the screen
+        with self.assertRaises(UserError):
+            staff.partner_id.action_app_grant_access()

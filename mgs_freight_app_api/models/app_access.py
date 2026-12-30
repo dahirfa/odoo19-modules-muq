@@ -20,16 +20,26 @@ class ResPartner(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def _app_customer_ids(self):
-        """Commercial partners who are customers of the app company: freight receipts there,
-        or a customer contact belonging to that company."""
+        """Customers of the app company: anyone with freight receipts there, plus the company's own
+        top-level contacts (companies and people without a parent company), so a customer created by
+        hand appears straight away. Vendors that are not customers, staff and the companies
+        themselves are left out."""
         company = self.env['mgs.app.api'].sudo()._app_company()
         groups = self.env['freight.receipts'].sudo()._read_group(
             [('company_id', '=', company.id), ('customer_id', '!=', False)], ['customer_id'])
         partners = self.browse([c.id for (c,) in groups]).sudo().commercial_partner_id
-        partners |= self.sudo().search([('company_id', '=', company.id), ('customer_rank', '>', 0),
-                                        ('is_company', '=', True)])
-        partners |= self.sudo().search([('company_id', '=', company.id), ('customer_rank', '>', 0),
-                                        ('parent_id', '=', False)])
+        excluded = set(self.env['res.company'].sudo().search([]).partner_id.ids)
+        staff = self.env['res.users'].sudo().with_context(active_test=False).search([('share', '=', False)])
+        excluded |= set(staff.partner_id.ids)
+        if 'hr.employee' in self.env:
+            employees = self.env['hr.employee'].sudo().with_context(active_test=False).search([])
+            excluded |= set(employees.work_contact_id.ids)
+        partners |= self.sudo().search([
+            ('company_id', '=', company.id),
+            '|', ('is_company', '=', True), ('parent_id', '=', False),
+            '|', ('customer_rank', '>', 0), ('supplier_rank', '=', 0),
+            ('id', 'not in', list(excluded)),
+        ])
         return partners.ids
 
     def _app_portal_users(self, active_only=True):

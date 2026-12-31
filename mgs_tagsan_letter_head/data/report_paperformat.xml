@@ -1,0 +1,14 @@
+<odoo>
+    <record id="paperformat_tagsan" model="report.paperformat">
+        <field name="name">A4 TAGSAN Letterhead</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">52</field>
+        <field name="margin_bottom">60</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_line" eval="False" />
+        <field name="header_spacing">52</field>
+        <field name="dpi">90</field>
+    </record>
+</odoo>

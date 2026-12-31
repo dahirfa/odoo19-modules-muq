@@ -1,0 +1,47 @@
+<odoo>
+    <template id="external_layout_tagsan" inherit_id="web.external_layout_standard" primary="True">
+        <xpath expr="//div[contains(@t-attf-class, 'header')]" position="replace">
+            <div t-attf-class="header o_company_#{company.id}_layout">
+                <img class="tagsan_band"
+                    src="/mgs_tagsan_letter_head/static/src/img/tagsan_header.png"
+                    alt="TAGSAN header" />
+            </div>
+        </xpath>
+        <xpath expr="//div[contains(@t-attf-class, 'footer')]" position="replace">
+            <div
+                t-attf-class="footer o_company_#{company.id}_layout {{report_type != 'pdf' and 'mt-auto'}}">
+                <div t-if="report_type == 'pdf'" class="text-end tagsan_page">Page <span
+                        class="page" /> / <span class="topage" /></div>
+                <div class="tagsan_footer">
+                    <img class="tagsan_band"
+                        src="/mgs_tagsan_letter_head/static/src/img/tagsan_footer_clean.png"
+                        alt="TAGSAN footer" />
+                    <t t-set="parts" t-value="company.env['res.company'].tagsan_footer_parts(company.report_footer)" />
+                    <t t-set="img" t-value="'/mgs_tagsan_letter_head/static/src/img/'" />
+                    <div class="tagsan_footer_text" t-if="len(parts) > 3">
+                        <img class="i_loc" t-attf-src="{{img}}icon_location.png" alt="" />
+                        <span class="t_loc" t-out="parts[0].strip()" />
+                        <img class="i_tel" t-attf-src="{{img}}icon_phone.png" alt="" />
+                        <span class="t_tel" t-out="parts[1].strip()" />
+                        <span class="sep_1" />
+                        <img class="i_mail" t-attf-src="{{img}}icon_email.png" alt="" />
+                        <span class="t_mail" t-out="parts[2].strip()" />
+                        <span class="sep_2" />
+                        <img class="i_web" t-attf-src="{{img}}icon_web.png" alt="" />
+                        <span class="t_web" t-out="parts[3].strip()" />
+                    </div>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//div[contains(@t-attf-class, 'article')]" position="attributes">
+            <attribute name="t-attf-class" add="tagsan_article" separator=" " />
+        </xpath>
+    </template>
+
+    <!-- Selectable in Settings > Configure Document Layout -->
+    <record id="report_layout_tagsan" model="report.layout">
+        <field name="name">TAGSAN</field>
+        <field name="sequence">50</field>
+        <field name="view_id" ref="external_layout_tagsan" />
+    </record>
+</odoo>

@@ -1,0 +1,62 @@
+.tagsan_band {
+    display: block;
+    width: 100%;
+}
+
+.tagsan_page {
+    padding-right: 10mm;
+}
+
+.article.tagsan_article {
+    padding-left: 10mm;
+    padding-right: 10mm;
+}
+
+/* ---------- footer text ---------- */
+.tagsan_footer {
+    position: relative;
+}
+
+.tagsan_footer_text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    color: #ffffff;
+    font-family: Carlito, Calibri, sans-serif;
+    font-size: 16px;
+}
+
+.tagsan_footer_text img {
+    position: absolute;
+    width: 2.8%;
+}
+
+.tagsan_footer_text span {
+    position: absolute;
+    white-space: nowrap;
+    line-height: 0;
+}
+
+/* line 1: address */
+.tagsan_footer_text .i_loc { top: 53.5%; left: 17.9%; }
+.tagsan_footer_text .t_loc { top: 59%;   left: 21.4%; }
+
+/* line 2: phone, email, website */
+.tagsan_footer_text .i_tel  { top: 71%;   left: 8%; }
+.tagsan_footer_text .t_tel  { top: 76.3%; left: 11.4%; }
+.tagsan_footer_text .i_mail { top: 71%;   left: 31.6%; }
+.tagsan_footer_text .t_mail { top: 76.3%; left: 35.1%; }
+.tagsan_footer_text .i_web  { top: 71%;   left: 63.7%; }
+.tagsan_footer_text .t_web  { top: 76.3%; left: 67.6%; }
+
+.tagsan_footer_text .sep_1,
+.tagsan_footer_text .sep_2 {
+    top: 72.8%;
+    height: 7%;
+    border-left: 1px solid #ffffff;
+}
+
+.tagsan_footer_text .sep_1 { left: 28.7%; }
+.tagsan_footer_text .sep_2 { left: 60.8%; }
